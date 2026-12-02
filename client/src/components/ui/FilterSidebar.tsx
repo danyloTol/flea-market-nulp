@@ -1,379 +1,280 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   SlidersHorizontal,
   RotateCcw,
+  MapPin,
+  Tag,
+  Banknote,
   ChevronDown,
-  Leaf,
-  ArrowRight,
-  LayoutGrid,
-  BookOpen,
-  Headphones,
-  Lamp,
-  Shirt,
-  Dumbbell,
   X,
-  type LucideIcon,
 } from 'lucide-react';
 import {
-  type CategoryId,
-  type FilterState,
-  type LocationId,
   INITIAL_FILTERS,
+  type FilterState,
+  type CategoryId,
+  type LocationId,
 } from '../../types/filters';
 
-interface FilterSidebarProps {
-  filters: FilterState;
-  onChange: (updatedFilters: FilterState) => void;
-  onReset?: () => void;
-}
-
-interface CategoryOption {
-  id: CategoryId;
-  label: string;
-  icon: LucideIcon;
-}
-
-interface LocationOption {
-  id: LocationId;
-  label: string;
-}
-
-const CATEGORIES: CategoryOption[] = [
-  { id: 'all', label: 'Усі категорії', icon: LayoutGrid },
-  { id: 'books', label: 'Книги та конспекти', icon: BookOpen },
-  { id: 'electronics', label: 'Техніка', icon: Headphones },
-  { id: 'dorm', label: 'Для гуртожитку', icon: Lamp },
-  { id: 'clothes', label: 'Одяг та аксесуари', icon: Shirt },
-  { id: 'sport', label: 'Спорт та відпочинок', icon: Dumbbell },
+const CATEGORIES: { id: CategoryId; label: string }[] = [
+  { id: 'all', label: 'Усі категорії' },
+  { id: 'books', label: 'Книги та конспекти' },
+  { id: 'electronics', label: 'Техніка та гаджети' },
+  { id: 'dorm', label: 'Для гуртожитку та побуту' },
+  { id: 'clothes', label: 'Одяг та взуття' },
+  { id: 'sport', label: 'Спорт та відпочинок' },
 ];
 
-const LOCATIONS: LocationOption[] = [
-  { id: 'all', label: 'Усі локації' },
+const NULP_LOCATIONS: { id: LocationId; label: string }[] = [
+  { id: 'all', label: 'Будь-який корпус або гуртожиток' },
   { id: 'guk', label: 'Головний корпус (ГУК)' },
   { id: 'corpus-1', label: '1-й навчальний корпус' },
   { id: 'corpus-4', label: '4-й навчальний корпус' },
   { id: 'corpus-5', label: '5-й навчальний корпус' },
-  { id: 'corpus-19', label: '19-й корпус (ІКНІ)' },
-  { id: 'studmistechko', label: 'Студмістечко (загалом)' },
+  { id: 'corpus-19', label: '19-й навчальний корпус' },
+  { id: 'studmistechko', label: 'Студмістечко' },
   { id: 'dorm-1', label: 'Гуртожиток №1' },
   { id: 'dorm-3', label: 'Гуртожиток №3' },
   { id: 'dorm-8', label: 'Гуртожиток №8' },
   { id: 'dorm-11', label: 'Гуртожиток №11' },
 ];
 
-interface FilterFormProps {
-  filters: FilterState;
-  hasActiveFilters: boolean;
-  onCategoryChange: (category: CategoryId) => void;
-  onLocationChange: (location: LocationId) => void;
-  onPriceChange: (field: 'priceFrom' | 'priceTo', value: string) => void;
-  onOnlyFreeChange: (checked: boolean) => void;
-  onReset: () => void;
+interface FilterSidebarProps {
+  filters?: FilterState;
+  onChange?: (filters: FilterState) => void;
+  onReset?: () => void;
 }
 
-const FilterForm: React.FC<FilterFormProps> = ({
-  filters,
-  hasActiveFilters,
-  onCategoryChange,
-  onLocationChange,
-  onPriceChange,
-  onOnlyFreeChange,
-  onReset,
-}) => (
-  <div className="flex flex-col gap-6 text-zinc-200">
-    <div className="flex items-center justify-between border-b border-zinc-800/80 pb-4">
-      <div className="flex items-center gap-2.5">
-        <SlidersHorizontal className="h-4 w-4 text-zinc-400" />
-        <h2 className="text-base font-semibold tracking-tight text-zinc-100">
-          Фільтри
-        </h2>
-      </div>
-
-      <button
-        type="button"
-        onClick={onReset}
-        disabled={!hasActiveFilters}
-        className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-zinc-400 transition-colors hover:text-zinc-100 disabled:pointer-events-none disabled:opacity-40"
-      >
-        <RotateCcw className="h-3.5 w-3.5" />
-        <span>Скинути фільтри</span>
-      </button>
-    </div>
-
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1.5 text-xs font-medium uppercase tracking-wider text-zinc-400">
-        Категорія
-      </legend>
-      <div className="flex flex-col gap-1">
-        {CATEGORIES.map((cat) => {
-          const Icon = cat.icon;
-          const isSelected = filters.category === cat.id;
-
-          return (
-            <label
-              key={cat.id}
-              className={`group flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-sm transition-all ${isSelected
-                ? 'bg-zinc-800 font-medium text-white shadow-xs ring-1 ring-zinc-700'
-                : 'text-zinc-400 hover:bg-zinc-900/90 hover:text-zinc-200'
-                }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Icon
-                  className={`h-4 w-4 transition-colors ${isSelected
-                    ? 'text-amber-400'
-                    : 'text-zinc-500 group-hover:text-zinc-300'
-                    }`}
-                />
-                <span>{cat.label}</span>
-              </div>
-
-              <input
-                type="radio"
-                name="marketplace-category"
-                value={cat.id}
-                checked={isSelected}
-                onChange={() => onCategoryChange(cat.id)}
-                className="sr-only"
-              />
-              <span
-                className={`flex h-4 w-4 items-center justify-center rounded-full border transition-colors ${isSelected
-                  ? 'border-amber-400 bg-amber-400/10'
-                  : 'border-zinc-700 group-hover:border-zinc-500'
-                  }`}
-              >
-                {isSelected && (
-                  <span className="h-2 w-2 rounded-full bg-amber-400" />
-                )}
-              </span>
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
-
-    <div className="flex flex-col gap-2">
-      <label
-        htmlFor="location-select"
-        className="text-xs font-medium uppercase tracking-wider text-zinc-400"
-      >
-        Локація передачі
-      </label>
-      <div className="relative">
-        <select
-          id="location-select"
-          value={filters.location}
-          onChange={(e) => onLocationChange(e.target.value as LocationId)}
-          className="w-full cursor-pointer appearance-none rounded-xl border border-zinc-800 bg-zinc-900/90 px-3.5 py-2.5 pr-9 text-sm text-zinc-200 transition-colors hover:border-zinc-700 focus:border-zinc-600 focus:outline-none focus:ring-2 focus:ring-zinc-700/50"
-        >
-          {LOCATIONS.map((loc) => (
-            <option
-              key={loc.id}
-              value={loc.id}
-              className="bg-zinc-900 text-zinc-200"
-            >
-              {loc.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-      </div>
-    </div>
-
-    <div className="flex flex-col gap-3">
-      <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
-        Ціна, ₴
-      </span>
-
-      <div className="grid grid-cols-2 gap-2.5">
-        <input
-          type="text"
-          inputMode="numeric"
-          placeholder="Від"
-          aria-label="Ціна від"
-          value={filters.priceFrom}
-          disabled={filters.onlyFree}
-          onChange={(e) => onPriceChange('priceFrom', e.target.value)}
-          className="w-full rounded-xl border border-zinc-800 bg-zinc-900/90 px-3 py-2 text-sm text-zinc-100 transition-colors placeholder:text-zinc-500 hover:border-zinc-700 focus:border-zinc-600 focus:outline-none focus:ring-2 focus:ring-zinc-700/50 disabled:cursor-not-allowed disabled:opacity-40"
-        />
-        <input
-          type="text"
-          inputMode="numeric"
-          placeholder="До"
-          aria-label="Ціна до"
-          value={filters.priceTo}
-          disabled={filters.onlyFree}
-          onChange={(e) => onPriceChange('priceTo', e.target.value)}
-          className="w-full rounded-xl border border-zinc-800 bg-zinc-900/90 px-3 py-2 text-sm text-zinc-100 transition-colors placeholder:text-zinc-500 hover:border-zinc-700 focus:border-zinc-600 focus:outline-none focus:ring-2 focus:ring-zinc-700/50 disabled:cursor-not-allowed disabled:opacity-40"
-        />
-      </div>
-
-      <label className="group flex cursor-pointer items-center gap-2.5 pt-1 select-none">
-        <div className="relative flex items-center justify-center">
-          <input
-            type="checkbox"
-            checked={filters.onlyFree}
-            onChange={(e) => onOnlyFreeChange(e.target.checked)}
-            className="peer h-4 w-4 cursor-pointer appearance-none rounded border border-zinc-700 bg-zinc-900 transition-colors checked:border-amber-400 checked:bg-amber-400 hover:border-zinc-500 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
-          />
-          <svg
-            className="pointer-events-none absolute h-3 w-3 text-zinc-950 opacity-0 transition-opacity peer-checked:opacity-100"
-            viewBox="0 0 14 14"
-            fill="none"
-          >
-            <path
-              d="M3 7.5L5.5 10L11 4"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
-        <span className="text-sm text-zinc-300 transition-colors group-hover:text-white">
-          Тільки безкоштовні
-        </span>
-      </label>
-    </div>
-
-    <div className="mt-2 rounded-2xl border border-zinc-800/90 bg-zinc-900/50 p-4">
-      <div className="mb-2.5 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-800/80 text-zinc-300">
-        <Leaf className="h-4 w-4" />
-      </div>
-      <h3 className="text-sm font-semibold text-zinc-100">
-        Речі заслуговують на друге життя
-      </h3>
-      <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-        Те, що вже не потрібно тобі, може стати знахідкою для когось із політехніків.
-      </p>
-      <Link
-        to="/create"
-        className="mt-3.5 inline-flex items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-800/60 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-600 hover:bg-zinc-800 hover:text-white"
-      >
-        <span>Поділитися річчю</span>
-        <ArrowRight className="h-3.5 w-3.5" />
-      </Link>
-    </div>
-  </div>
-);
-
 export const FilterSidebar: React.FC<FilterSidebarProps> = ({
-  filters,
+  filters: externalFilters,
   onChange,
   onReset,
 }) => {
+  const [internalFilters, setInternalFilters] =
+    useState<FilterState>(INITIAL_FILTERS);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
-  const hasActiveFilters =
-    filters.category !== INITIAL_FILTERS.category ||
-    filters.location !== INITIAL_FILTERS.location ||
-    filters.priceFrom !== '' ||
-    filters.priceTo !== '' ||
-    filters.onlyFree;
+  const currentFilters = externalFilters ?? internalFilters;
 
-  const handleCategoryChange = (category: CategoryId) => {
-    onChange({ ...filters, category });
+  const updateFilters = (updated: Partial<FilterState>) => {
+    const nextState: FilterState = { ...currentFilters, ...updated };
+    if (!externalFilters) {
+      setInternalFilters(nextState);
+    }
+    onChange?.(nextState);
   };
 
-  const handleLocationChange = (location: LocationId) => {
-    onChange({ ...filters, location });
+  const handleCategoryChange = (categoryId: CategoryId) => {
+    updateFilters({ category: categoryId });
+  };
+
+  const handleLocationChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    updateFilters({ location: e.target.value as LocationId });
   };
 
   const handlePriceChange = (field: 'priceFrom' | 'priceTo', value: string) => {
-    const sanitized = value.replace(/\D/g, '');
-    onChange({
-      ...filters,
-      [field]: sanitized,
-      onlyFree: sanitized !== '' ? false : filters.onlyFree,
-    });
+    if (value !== '' && !/^\d+$/.test(value)) return;
+    updateFilters({ [field]: value });
   };
 
-  const handleOnlyFreeChange = (checked: boolean) => {
-    onChange({
-      ...filters,
+  const handleOnlyFreeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const checked = e.target.checked;
+    updateFilters({
       onlyFree: checked,
-      priceFrom: checked ? '' : filters.priceFrom,
-      priceTo: checked ? '' : filters.priceTo,
+      priceFrom: checked ? '' : currentFilters.priceFrom,
+      priceTo: checked ? '' : currentFilters.priceTo,
     });
   };
 
   const handleReset = () => {
-    onChange(INITIAL_FILTERS);
+    if (!externalFilters) {
+      setInternalFilters(INITIAL_FILTERS);
+    }
     onReset?.();
+    onChange?.(INITIAL_FILTERS);
   };
 
+  const hasActiveFilters =
+    currentFilters.category !== INITIAL_FILTERS.category ||
+    currentFilters.location !== INITIAL_FILTERS.location ||
+    currentFilters.priceFrom !== '' ||
+    currentFilters.priceTo !== '' ||
+    currentFilters.onlyFree;
+
   return (
-    <>
-      <div className="mb-4 lg:hidden">
+    <aside className="w-full lg:w-72 shrink-0">
+      {/* Кнопка відкриття фільтрів на мобільних пристроях */}
+      <div className="lg:hidden mb-3">
         <button
           type="button"
-          onClick={() => setIsMobileOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:bg-zinc-800"
+          onClick={() => setIsMobileOpen((prev) => !prev)}
+          className="w-full flex items-center justify-between px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-800 shadow-xs hover:bg-slate-50 transition-colors"
         >
-          <SlidersHorizontal className="h-4 w-4 text-zinc-400" />
-          <span>Фільтри</span>
-          {hasActiveFilters && (
-            <span className="ml-1 flex h-2 w-2 rounded-full bg-amber-400" />
+          <span className="flex items-center gap-2">
+            <SlidersHorizontal className="w-4 h-4 text-blue-600" />
+            Фільтри товарів
+            {hasActiveFilters && (
+              <span className="inline-block w-2 h-2 rounded-full bg-blue-600" />
+            )}
+          </span>
+          {isMobileOpen ? (
+            <X className="w-4 h-4 text-slate-500" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-slate-500" />
           )}
         </button>
       </div>
 
-      <aside
-        aria-label="Фільтри оголошень"
-        className="hidden w-68 shrink-0 lg:block"
+      {/* Основна картка бічної панелі */}
+      <div
+        className={`${
+          isMobileOpen ? 'block' : 'hidden'
+        } lg:block bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-6`}
       >
-        <div className="sticky top-6 rounded-2xl border border-zinc-800/80 bg-zinc-950/60 p-5 backdrop-blur-sm">
-          <FilterForm
-            filters={filters}
-            hasActiveFilters={hasActiveFilters}
-            onCategoryChange={handleCategoryChange}
-            onLocationChange={handleLocationChange}
-            onPriceChange={handlePriceChange}
-            onOnlyFreeChange={handleOnlyFreeChange}
-            onReset={handleReset}
-          />
+        {/* Заголовок панелі */}
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2 text-slate-900 font-semibold">
+            <SlidersHorizontal className="w-4 h-4 text-blue-600" />
+            <h2>Фільтри</h2>
+          </div>
+          {hasActiveFilters && (
+            <span className="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
+              Активні
+            </span>
+          )}
         </div>
-      </aside>
 
-      {isMobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity"
-            onClick={() => setIsMobileOpen(false)}
-          />
+        {/* 1. Категорії (радіокнопки) */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+            <Tag className="w-4 h-4 text-slate-400" />
+            <span>Категорія</span>
+          </div>
 
-          <div className="relative z-10 flex h-full w-full max-w-xs flex-col overflow-y-auto border-r border-zinc-800 bg-zinc-950 p-5 shadow-2xl">
-            <div className="mb-4 flex items-center justify-end">
-              <button
-                type="button"
-                onClick={() => setIsMobileOpen(false)}
-                aria-label="Закрити фільтри"
-                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <FilterForm
-              filters={filters}
-              hasActiveFilters={hasActiveFilters}
-              onCategoryChange={handleCategoryChange}
-              onLocationChange={handleLocationChange}
-              onPriceChange={handlePriceChange}
-              onOnlyFreeChange={handleOnlyFreeChange}
-              onReset={handleReset}
-            />
-
-            <button
-              type="button"
-              onClick={() => setIsMobileOpen(false)}
-              className="mt-6 w-full rounded-xl bg-amber-400 py-2.5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-amber-300"
-            >
-              Показати результати
-            </button>
+          <div className="space-y-2" role="radiogroup" aria-label="Категорія товару">
+            {CATEGORIES.map((category) => {
+              const isSelected = currentFilters.category === category.id;
+              return (
+                <label
+                  key={category.id}
+                  className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg cursor-pointer text-sm transition-colors ${
+                    isSelected
+                      ? 'bg-blue-50 text-blue-700 font-medium'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="category"
+                    value={category.id}
+                    checked={isSelected}
+                    onChange={() => handleCategoryChange(category.id)}
+                    className="w-4 h-4 text-blue-600 border-slate-300 focus:ring-blue-500 accent-blue-600 cursor-pointer"
+                  />
+                  <span>{category.label}</span>
+                </label>
+              );
+            })}
           </div>
         </div>
-      )}
-    </>
+
+        <hr className="border-slate-100" />
+
+        {/* 2. Випадаючий список корпусу / гуртожитку */}
+        <div className="space-y-2.5">
+          <label
+            htmlFor="location-select"
+            className="flex items-center gap-1.5 text-sm font-semibold text-slate-800"
+          >
+            <MapPin className="w-4 h-4 text-slate-400" />
+            <span>Корпус або гуртожиток</span>
+          </label>
+
+          <div className="relative">
+            <select
+              id="location-select"
+              value={currentFilters.location}
+              onChange={handleLocationChange}
+              className="w-full appearance-none bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-xl pl-3 pr-9 py-2.5 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer"
+            >
+              {NULP_LOCATIONS.map((loc) => (
+                <option key={loc.id} value={loc.id}>
+                  {loc.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+          </div>
+        </div>
+
+        <hr className="border-slate-100" />
+
+        {/* 3. Діапазон цін + чекбокс «Тільки безкоштовні» */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+            <Banknote className="w-4 h-4 text-slate-400" />
+            <span>Ціна (грн)</span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label htmlFor="price-from" className="sr-only">
+                Ціна від
+              </label>
+              <input
+                id="price-from"
+                type="text"
+                inputMode="numeric"
+                placeholder="Від"
+                disabled={currentFilters.onlyFree}
+                value={currentFilters.priceFrom}
+                onChange={(e) => handlePriceChange('priceFrom', e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 text-slate-800 placeholder:text-slate-400 text-sm rounded-xl px-3 py-2 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="price-to" className="sr-only">
+                Ціна до
+              </label>
+              <input
+                id="price-to"
+                type="text"
+                inputMode="numeric"
+                placeholder="До"
+                disabled={currentFilters.onlyFree}
+                value={currentFilters.priceTo}
+                onChange={(e) => handlePriceChange('priceTo', e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 text-slate-800 placeholder:text-slate-400 text-sm rounded-xl px-3 py-2 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2.5 pt-1 cursor-pointer select-none group">
+            <input
+              type="checkbox"
+              checked={currentFilters.onlyFree}
+              onChange={handleOnlyFreeChange}
+              className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
+            />
+            <span className="text-sm text-slate-700 group-hover:text-slate-900 transition-colors">
+              Тільки безкоштовні
+            </span>
+          </label>
+        </div>
+
+        {/* 4. Кнопка «Скинути фільтри» */}
+        <div className="pt-2">
+          <button
+            type="button"
+            onClick={handleReset}
+            disabled={!hasActiveFilters}
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 hover:text-slate-900 active:scale-[0.99] disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>Скинути фільтри</span>
+          </button>
+        </div>
+      </div>
+    </aside>
   );
 };
