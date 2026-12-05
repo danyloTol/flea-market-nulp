@@ -90,6 +90,42 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
   }
 };
 
+// Own listings include both ACTIVE and SOLD; ownership comes only from the JWT.
+export const getMyProducts = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.userId) {
+      res.status(401).json({ message: 'Неавторизовано' });
+      return;
+    }
+
+    const requestedPage = Number(req.query.page);
+    const requestedLimit = Number(req.query.limit);
+    const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+    const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(50, requestedLimit) : 12;
+    const where: Prisma.ProductWhereInput = {
+      userId: req.userId,
+      status: { in: [ProductStatus.ACTIVE, ProductStatus.SOLD] },
+    };
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        include: { category: { select: { id: true, name: true, slug: true } } },
+      }),
+      prisma.product.count({ where }),
+    ]);
+    res.status(200).json({
+      data: products,
+      pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    });
+  } catch (error) {
+    console.error('Помилка отримання власних оголошень:', error);
+    res.status(500).json({ message: 'Помилка сервера при отриманні власних оголошень' });
+  }
+};
+
 // 2. Отримання деталей товару за ID (Публічний роут)
 export const getProductById = async (req: Request, res: Response): Promise<void> => {
   try {

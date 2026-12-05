@@ -174,8 +174,10 @@ export default function Navbar() {
             <Plus aria-hidden="true" className="size-4" />
             Подати оголошення
           </Link>
-          <AccountLink user={user} className="hidden lg:inline-flex" />
-          {user && <LogoutButton onClick={handleLogout} className="hidden lg:inline-flex" />}
+          <div className="hidden items-center gap-2 lg:flex">
+            <AccountLink user={user} />
+            {user && <LogoutButton onClick={handleLogout} />}
+          </div>
           <button
             type="button"
             aria-expanded={menuOpen}
