@@ -11,11 +11,10 @@ import {
 import {
   INITIAL_FILTERS,
   type FilterState,
-  type CategoryId,
-  type LocationId,
+  type FilterOption,
 } from '../../types/filters';
 
-const CATEGORIES: { id: CategoryId; label: string }[] = [
+const CATEGORIES: FilterOption[] = [
   { id: 'all', label: 'Усі категорії' },
   { id: 'books', label: 'Книги та конспекти' },
   { id: 'electronics', label: 'Техніка та гаджети' },
@@ -24,7 +23,7 @@ const CATEGORIES: { id: CategoryId; label: string }[] = [
   { id: 'sport', label: 'Спорт та відпочинок' },
 ];
 
-const NULP_LOCATIONS: { id: LocationId; label: string }[] = [
+const NULP_LOCATIONS: FilterOption[] = [
   { id: 'all', label: 'Будь-який корпус або гуртожиток' },
   { id: 'guk', label: 'Головний корпус (ГУК)' },
   { id: 'corpus-1', label: '1-й навчальний корпус' },
@@ -40,12 +39,16 @@ const NULP_LOCATIONS: { id: LocationId; label: string }[] = [
 
 interface FilterSidebarProps {
   filters?: FilterState;
+  categories?: FilterOption[];
+  locations?: FilterOption[];
   onChange?: (filters: FilterState) => void;
   onReset?: () => void;
 }
 
 export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   filters: externalFilters,
+  categories = CATEGORIES,
+  locations = NULP_LOCATIONS,
   onChange,
   onReset,
 }) => {
@@ -63,12 +66,12 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
     onChange?.(nextState);
   };
 
-  const handleCategoryChange = (categoryId: CategoryId) => {
+  const handleCategoryChange = (categoryId: string) => {
     updateFilters({ category: categoryId });
   };
 
   const handleLocationChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    updateFilters({ location: e.target.value as LocationId });
+    updateFilters({ location: e.target.value });
   };
 
   const handlePriceChange = (field: 'priceFrom' | 'priceTo', value: string) => {
@@ -151,7 +154,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           </div>
 
           <div className="space-y-2" role="radiogroup" aria-label="Категорія товару">
-            {CATEGORIES.map((category) => {
+            {categories.map((category) => {
               const isSelected = currentFilters.category === category.id;
               return (
                 <label
@@ -196,7 +199,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               onChange={handleLocationChange}
               className="w-full appearance-none bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-xl pl-3 pr-9 py-2.5 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer"
             >
-              {NULP_LOCATIONS.map((loc) => (
+              {locations.map((loc) => (
                 <option key={loc.id} value={loc.id}>
                   {loc.label}
                 </option>
