@@ -5,6 +5,18 @@ import { AuthRequest } from '../middleware/authMiddleware';
 
 // 1. Отримання списку товарів (Публічний роут)
 export const getProducts = async (req: Request, res: Response): Promise<void> => {
+  return listProducts(req, res, { status: ProductStatus.ACTIVE });
+};
+
+export const getMyProducts = async (req: AuthRequest, res: Response): Promise<void> => {
+  if (!req.userId) {
+    res.status(401).json({ message: 'Неавторизовано' });
+    return;
+  }
+  return listProducts(req, res, { userId: req.userId });
+};
+
+async function listProducts(req: Request, res: Response, where: Prisma.ProductWhereInput): Promise<void> {
   try {
     const {
       search,
@@ -17,10 +29,6 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
       page = '1',
       limit = '12',
     } = req.query;
-
-    const where: Prisma.ProductWhereInput = {
-      status: ProductStatus.ACTIVE,
-    };
 
     if (typeof search === 'string' && search.trim() !== '') {
       where.OR = [
@@ -88,7 +96,7 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
     console.error('Помилка при отриманні списку товарів:', error);
     res.status(500).json({ message: 'Помилка сервера при отриманні товарів' });
   }
-};
+}
 
 // 2. Отримання деталей товару за ID (Публічний роут)
 export const getProductById = async (req: Request, res: Response): Promise<void> => {
