@@ -63,9 +63,11 @@ const MAX_PHOTOS = 3;
 const MAX_FILE_SIZE_MB = 5;
 
 export default function CreateListingPage() {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const validationSummaryRef = useRef<HTMLDivElement | null>(null);
+  const submitErrorRef = useRef<HTMLDivElement | null>(null);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -204,121 +206,81 @@ export default function CreateListingPage() {
     }
 
     setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      requestAnimationFrame(() => validationSummaryRef.current?.focus());
+    }
     return Object.keys(nextErrors).length === 0;
   };
 
-  const saveLocalFallbackProduct = (): string => {
-    const newId = `local-${Date.now()}`;
-    const selectedCategory = CATEGORIES.find((c) => c.value === category);
-    const selectedLocation = LOCATIONS.find((l) => l.value === location);
-
-    const createdItem = {
-      id: newId,
-      title: title.trim(),
-      description: description.trim(),
-      category,
-      categoryLabel: selectedCategory?.label ?? 'Інше',
-      location,
-      locationLabel: selectedLocation?.label ?? 'НУ «ЛП»',
-      price: isFree ? 0 : Number(price),
-      sellerName: user?.name ?? 'Студент НУЛП',
-      createdAt: new Date().toISOString().slice(0, 10),
-      photosCount: photos.length,
-    };
-
-    try {
-      const raw = localStorage.getItem('fmn:created-listings');
-      const existing: unknown[] = raw ? (JSON.parse(raw) as unknown[]) : [];
-      localStorage.setItem(
-        'fmn:created-listings',
-        JSON.stringify([createdItem, ...existing]),
-      );
-    } catch {
-      // Ігноруємо помилки квоти localStorage
-    }
-
-    return newId;
-  };
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     setSubmitError(null);
-
     if (!validateForm()) return;
-
     setIsSubmitting(true);
 
     try {
-      const numericPrice = isFree ? 0 : Number(price);
-      const formData = new FormData();
-      formData.append('title', title.trim());
-      formData.append('description', description.trim());
-      formData.append('category', category);
-      formData.append('location', location);
-      formData.append('price', String(numericPrice));
-      formData.append('isFree', String(isFree));
-
-      photos.forEach((photo) => {
-        formData.append('photos', photo.file);
-      });
-
       const token = localStorage.getItem(AUTH_TOKEN_KEY);
-      let createdProductId = '';
+      if (!token) throw new Error('Сесія завершилася. Увійдіть знову.');
+      if (!category) throw new Error('Вкажіть категорію.');
 
+      const uploadedImages: string[] = [];
+      for (const photo of photos) {
+        const imageForm = new FormData();
+        imageForm.append('image', photo.file);
+        let uploadResponse: Response;
+        try {
+          uploadResponse = await fetch('/api/upload', { method: 'POST', body: imageForm });
+        } catch {
+          throw new Error('Не вдалося завантажити фото. Перевірте підключення до сервера.');
+        }
+        const uploadResult: unknown = await uploadResponse.json().catch(() => null);
+        if (!uploadResponse.ok || !uploadResult || typeof uploadResult !== 'object' ||
+            !('url' in uploadResult) || typeof uploadResult.url !== 'string') {
+          throw new Error('Помилка завантаження фотографії. Оголошення не опубліковано.');
+        }
+        uploadedImages.push(uploadResult.url);
+      }
+
+      let response: Response;
       try {
-        const response = await fetch('/api/products', {
+        response = await fetch('/api/products', {
           method: 'POST',
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-          body: formData,
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: title.trim(),
+            description: description.trim(),
+            price: isFree ? 0 : Number(price),
+            categoryId: category,
+            location: LOCATIONS.find((item) => item.value === location)?.label ?? location,
+            images: uploadedImages,
+          }),
         });
-
-        const contentType = response.headers.get('content-type') ?? '';
-
-        if (contentType.includes('application/json')) {
-          const data: {
-            id?: string | number;
-            _id?: string;
-            product?: { id?: string | number; _id?: string };
-            message?: string;
-          } = await response.json();
-
-          if (!response.ok) {
-            throw new Error(
-              data.message || 'Не вдалося опублікувати оголошення. Спробуйте ще раз.',
-            );
-          }
-
-          const rawId =
-            data.id ?? data._id ?? data.product?.id ?? data.product?._id;
-          createdProductId = rawId !== undefined ? String(rawId) : '';
-        } else {
-          createdProductId = saveLocalFallbackProduct();
-        }
-      } catch (err) {
-        if (err instanceof Error && err.message !== 'Failed to fetch') {
-          throw err;
-        }
-        createdProductId = saveLocalFallbackProduct();
+      } catch {
+        throw new Error('Немає зв’язку з сервером. Оголошення не опубліковано.');
       }
 
-      if (!createdProductId) {
-        createdProductId = saveLocalFallbackProduct();
+      const result: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = result && typeof result === 'object' && 'message' in result &&
+          typeof result.message === 'string' ? result.message : 'Не вдалося опублікувати оголошення.';
+        throw new Error(message);
       }
-
-      navigate(`/product/${createdProductId}`, { replace: true });
-    } catch (err) {
-      setSubmitError(
-        err instanceof Error
-          ? err.message
-          : 'Сталася помилка під час створення оголошення',
-      );
+      const product = result && typeof result === 'object' && 'product' in result ? result.product : null;
+      const productId = product && typeof product === 'object' && 'id' in product ? product.id : null;
+      if (typeof productId !== 'string' && typeof productId !== 'number') {
+        throw new Error('Сервер не повернув ID створеного оголошення.');
+      }
+      navigate(`/product/${encodeURIComponent(String(productId))}`, { replace: true });
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : 'Сталася помилка публікації.');
+      requestAnimationFrame(() => submitErrorRef.current?.focus());
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full min-w-0 max-w-3xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       <div className="mb-6">
         <Link
           to="/"
@@ -337,17 +299,28 @@ export default function CreateListingPage() {
 
       {submitError && (
         <div
+          ref={submitErrorRef}
+          tabIndex={-1}
           role="alert"
-          className="mb-6 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          className="mb-6 flex min-w-0 items-start gap-2.5 break-words [overflow-wrap:anywhere] rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
           <span>{submitError}</span>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-6">
-        <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-xs">
-          <div className="flex items-center justify-between">
+      {Object.keys(errors).length > 0 && (
+        <div ref={validationSummaryRef} tabIndex={-1} role="alert"
+          className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-red-500">
+          <p className="font-semibold">Перевірте поля форми:</p>
+          <ul className="mt-2 list-inside list-disc space-y-1 break-words [overflow-wrap:anywhere]">
+            {Object.values(errors).filter(Boolean).map((error) => <li key={error}>{error}</li>)}
+          </ul>
+        </div>
+      )}
+      <form onSubmit={handleSubmit} noValidate className="min-w-0 space-y-6">
+        <section className="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-gray-900">
                 Фотографії товару
@@ -370,7 +343,7 @@ export default function CreateListingPage() {
             className="hidden"
           />
 
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
             {photos.map((photo, index) => (
               <div
                 key={photo.id}
@@ -414,7 +387,7 @@ export default function CreateListingPage() {
           )}
         </section>
 
-        <section className="space-y-5 rounded-2xl border border-gray-200 bg-white p-6 shadow-xs">
+        <section className="min-w-0 space-y-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
           <h2 className="text-base font-semibold text-gray-900">
             Основна інформація
           </h2>
@@ -563,7 +536,7 @@ export default function CreateListingPage() {
           <h2 className="text-base font-semibold text-gray-900">Вартість</h2>
 
           <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <label
                 htmlFor="listing-price"
                 className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700"
@@ -626,7 +599,7 @@ export default function CreateListingPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:bg-blue-700 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60"
+            className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-center text-sm font-semibold text-white shadow-xs transition-all hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60 sm:w-auto sm:px-6"
           >
             <CheckCircle2 className="h-4 w-4" />
             <span>
