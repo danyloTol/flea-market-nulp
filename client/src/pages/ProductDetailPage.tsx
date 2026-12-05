@@ -57,7 +57,7 @@ function ProductGallery({ images }: { images: readonly ProductImage[] }) {
       </div>
 
       {images.length > 1 && (
-        <div role="group" aria-label="Вибрати фотографію" className="mt-4 flex flex-wrap gap-3">
+        <div role="group" aria-label="Вибрати фотографію" className="mt-4 flex min-w-0 gap-3 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-x-visible">
           {images.map((image, index) => (
             <button
               key={image.url}
@@ -65,7 +65,7 @@ function ProductGallery({ images }: { images: readonly ProductImage[] }) {
               aria-label={`Фото ${index + 1}: ${image.alt}`}
               aria-pressed={selectedIndex === index}
               onClick={() => setSelectedIndex(index)}
-              className={`size-20 cursor-pointer overflow-hidden rounded-xl border-2 bg-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393] sm:size-24 ${
+              className={`size-16 shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 bg-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393] sm:size-24 ${
                 selectedIndex === index
                   ? 'border-[#244393] ring-2 ring-[#244393]/15'
                   : 'border-slate-200 hover:border-slate-400'
@@ -98,7 +98,7 @@ export default function ProductDetailPage() {
   }
 
   return (
-    <article className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+    <article className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
       <Link to="/" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-slate-600 hover:text-[#244393] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393]">
         <ArrowLeft aria-hidden="true" className="size-4" />
         На головну
@@ -113,7 +113,7 @@ export default function ProductDetailPage() {
 
         <div className="min-w-0 space-y-6">
           <div>
-            <h1 className="text-2xl leading-tight font-bold break-words text-slate-900 sm:text-3xl">{product.title}</h1>
+            <h1 className="min-w-0 break-words [overflow-wrap:anywhere] text-2xl leading-tight font-bold text-slate-900 sm:text-3xl">{product.title}</h1>
             <p className="mt-4 text-3xl font-bold text-[#244393] sm:text-4xl">
               {product.price === 0 ? 'Безкоштовно' : priceFormatter.format(product.price)}
             </p>
@@ -129,7 +129,7 @@ export default function ProductDetailPage() {
                 <MapPin aria-hidden="true" className="size-4 shrink-0" />
                 Місце передачі
               </dt>
-              <dd className="mt-1 leading-6 text-slate-900">{product.location}</dd>
+              <dd className="mt-1 break-words [overflow-wrap:anywhere] leading-6 text-slate-900">{product.location}</dd>
             </div>
           </dl>
 
@@ -147,7 +147,7 @@ export default function ProductDetailPage() {
                       <GraduationCap aria-hidden="true" className="size-4 shrink-0" />
                       Інститут
                     </dt>
-                    <dd className="break-words">{product.seller.institute}</dd>
+                    <dd className="break-words [overflow-wrap:anywhere]">{product.seller.institute}</dd>
                   </div>
                   <div className="flex flex-wrap gap-x-1">
                     <dt className="font-medium text-slate-700">Група:</dt>
@@ -172,7 +172,7 @@ export default function ProductDetailPage() {
 
         <section aria-labelledby="description-heading" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 lg:col-span-2">
           <h2 id="description-heading" className="text-xl font-semibold text-slate-900">Опис товару</h2>
-          <p className="mt-4 leading-7 whitespace-pre-line break-words text-slate-700">{product.description}</p>
+          <p className="mt-4 whitespace-pre-line break-words [overflow-wrap:anywhere] leading-7 text-slate-700">{product.description}</p>
         </section>
       </div>
     </article>
