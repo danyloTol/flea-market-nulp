@@ -7,8 +7,6 @@ import AuthPage from './pages/AuthPage'
 import CreateListingPage from './pages/CreateListingPage'
 import ProductDetailPage from './pages/ProductDetailPage'
 import ProfilePage from './pages/ProfilePage'
-import AuthPage from './pages/AuthPage'
-import CreateListingPage from './pages/CreateListingPage'
 
 function App() {
   return (
@@ -27,8 +25,6 @@ function App() {
               <Route path="/create" element={<CreateListingPage />} />
               {/* Профіль користувача */}
               <Route path="/profile" element={<ProfilePage />} />
-              <Route path="/login" element={<AuthPage />} />
-              <Route path="/create" element={<CreateListingPage />} />
               {/* Всі інші неіснуючі адреси */}
               <Route
                 path="*"
