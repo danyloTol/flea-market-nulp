@@ -20,11 +20,16 @@ export type LocationId =
   | 'dorm-11';
 
 export interface FilterState {
-  category: CategoryId;
-  location: LocationId;
+  category: string;
+  location: string;
   priceFrom: string;
   priceTo: string;
   onlyFree: boolean;
+}
+
+export interface FilterOption {
+  id: string;
+  label: string;
 }
 
 export const INITIAL_FILTERS: FilterState = {

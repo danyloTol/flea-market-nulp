@@ -18,6 +18,7 @@ function App() {
             <Routes>
               {/* Головна сторінка з каталогом та фільтрами */}
               <Route path="/" element={<HomePage />} />
+              <Route path="/catalog" element={<HomePage />} />
               {/* Деталі товару */}
               <Route path="/product/:id" element={<ProductDetailPage />} />
               {/* Профіль користувача */}
