@@ -1,37 +1,12 @@
-import { BrowserRouter, Route, Routes, useSearchParams } from 'react-router-dom'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import Navbar from './components/layout/Navbar'
 import Footer from './components/layout/Footer'
 import HomePage from './pages/HomePage'
 import ProductDetailPage from './pages/ProductDetailPage'
-import ProfilePage, { type StudentListing, type StudentProfile } from './pages/ProfilePage'
-
-// Демо-дані для перевірки сторінки через /profile?demo=1
-const demoStudent: StudentProfile = {
-  name: 'Студент Демонстраційний',
-  email: 'student@example.com',
-  telegram: '@demo_student',
-  institute: 'ІКНІ (демо)',
-}
-
-const demoListings: readonly StudentListing[] = [
-  { id: 'demo-1', title: 'Підручники для першого курсу', price: 350, status: 'active', location: 'ГУК', createdAt: '2026-11-20' },
-  { id: 'demo-2', title: 'Настільна лампа для гуртожитку', price: 280, status: 'pending', location: 'Студмістечко', createdAt: '2026-11-21' },
-  { id: 'demo-3', title: 'Навушники бездротові', price: 850, status: 'sold', location: 'Корпус 1', createdAt: '2026-11-18' },
-]
-
-function ProfileRoute() {
-  const [searchParams] = useSearchParams()
-  const showDemo = import.meta.env.DEV && searchParams.get('demo') === '1'
-
-  return (
-    <ProfilePage
-      student={showDemo ? demoStudent : null}
-      listings={showDemo ? demoListings : []}
-      isDemo={showDemo}
-    />
-  )
-}
+import ProfilePage from './pages/ProfilePage'
+import AuthPage from './pages/AuthPage'
+import CreateListingPage from './pages/CreateListingPage'
 
 function App() {
   return (
@@ -46,7 +21,9 @@ function App() {
               {/* Деталі товару */}
               <Route path="/product/:id" element={<ProductDetailPage />} />
               {/* Профіль користувача */}
-              <Route path="/profile" element={<ProfileRoute />} />
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/login" element={<AuthPage />} />
+              <Route path="/create" element={<CreateListingPage />} />
               {/* Всі інші неіснуючі адреси */}
               <Route
                 path="*"

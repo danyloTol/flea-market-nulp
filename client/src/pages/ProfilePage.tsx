@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   CalendarDays,
   GraduationCap,
   Image as ImageIcon,
+  LoaderCircle,
   Mail,
   MapPin,
   PackageOpen,
@@ -11,6 +12,8 @@ import {
   UserRound,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import { changeProductStatus, deleteProfileProduct, getCurrentProfile, getOwnProducts, ProfileApiError, type CurrentProfile, type ProfileProduct } from '../api/profile'
 
 export type StudentProfile = {
   name: string
@@ -20,7 +23,7 @@ export type StudentProfile = {
   avatarUrl?: string | null
 }
 
-export type ListingStatus = 'active' | 'pending' | 'sold' | 'rejected' | 'draft'
+export type ListingStatus = 'active' | 'sold'
 
 export type StudentListing = {
   id: string | number
@@ -33,28 +36,28 @@ export type StudentListing = {
 }
 
 type ProfilePageProps = {
-  student?: StudentProfile | null
-  listings?: readonly StudentListing[]
-  isDemo?: boolean
+  student: StudentProfile
+  listings: readonly StudentListing[]
+  listingsLoading: boolean
+  listingsError: boolean
+  onRetryListings: () => void
+  busyId: string | number | null
+  actionError: string | null
+  onStatusChange: (listing: StudentListing) => void
+  onDelete: (listing: StudentListing) => void
 }
 
 type StatusFilter = 'all' | ListingStatus
 
 const statusInfo: Record<ListingStatus, { label: string; classes: string }> = {
   active: { label: 'Активне', classes: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
-  pending: { label: 'На перевірці', classes: 'bg-amber-50 text-amber-700 ring-amber-200' },
   sold: { label: 'Продано', classes: 'bg-slate-100 text-slate-700 ring-slate-200' },
-  rejected: { label: 'Відхилено', classes: 'bg-red-50 text-red-700 ring-red-200' },
-  draft: { label: 'Чернетка', classes: 'bg-blue-50 text-blue-700 ring-blue-200' },
 }
 
 const statusFilters: readonly { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'Усі' },
   { value: 'active', label: 'Активні' },
-  { value: 'pending', label: 'На перевірці' },
   { value: 'sold', label: 'Продані' },
-  { value: 'rejected', label: 'Відхилені' },
-  { value: 'draft', label: 'Чернетки' },
 ]
 
 const priceFormatter = new Intl.NumberFormat('uk-UA', {
@@ -99,7 +102,13 @@ function ProfileValue({
   )
 }
 
-function ListingCard({ listing }: { listing: StudentListing }) {
+function ListingCard({ listing, disabled, pending, onStatusChange, onDelete }: {
+  listing: StudentListing
+  disabled: boolean
+  pending: boolean
+  onStatusChange: () => void
+  onDelete: () => void
+}) {
   const date = displayDate(listing.createdAt)
   const imageUrl = listing.imageUrl?.trim()
   const { label, classes } = statusInfo[listing.status]
@@ -153,42 +162,45 @@ function ListingCard({ listing }: { listing: StudentListing }) {
         >
           Переглянути оголошення
         </Link>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onStatusChange}
+            className="min-h-10 cursor-pointer rounded-lg border border-slate-200 px-3 text-sm font-semibold text-[#244393] hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244393] disabled:cursor-wait disabled:opacity-50"
+          >
+            {listing.status === 'active' ? 'Позначити проданим' : 'Зробити активним'}
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onDelete}
+            className="min-h-10 cursor-pointer rounded-lg border border-red-200 px-3 text-sm font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-wait disabled:opacity-50"
+          >
+            Видалити
+          </button>
+        </div>
+        {pending && <p role="status" className="text-xs text-slate-500">Оновлення оголошення…</p>}
       </div>
     </article>
   )
 }
 
-export default function ProfilePage({
-  student = null,
-  listings = [],
-  isDemo = false,
+function ProfileContent({
+  student,
+  listings,
+  listingsLoading,
+  listingsError,
+  onRetryListings,
+  busyId,
+  actionError,
+  onStatusChange,
+  onDelete,
 }: ProfilePageProps) {
   const [filter, setFilter] = useState<StatusFilter>('all')
   const filteredListings = listings.filter(
     (listing) => filter === 'all' || listing.status === filter,
   )
-
-  if (!student) {
-    return (
-      <div className="mx-auto flex min-h-[50vh] w-full max-w-7xl items-center justify-center px-4 py-14 sm:px-6 lg:px-8">
-        <section className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm sm:px-10">
-          <span className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 text-[#244393]">
-            <UserRound aria-hidden="true" className="size-8" />
-          </span>
-          <h1 className="mt-6 text-2xl font-bold tracking-tight text-slate-900">Особистий профіль</h1>
-          <p className="mt-3 text-sm leading-6 text-slate-600">
-            Увійдіть, щоб переглядати свої дані та статуси оголошень.
-          </p>
-          <Link
-            to="/login"
-            className="mt-7 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#244393] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1c3474] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244393]"
-          >
-            Увійти
-          </Link>
-        </section>
-      </div>
-    )
-  }
 
   const initials = student.name.trim().charAt(0).toUpperCase() || '?'
 
@@ -201,12 +213,6 @@ export default function ProfilePage({
         <span aria-hidden="true">/</span>
         <span aria-current="page" className="font-medium text-slate-900">Мій профіль</span>
       </nav>
-
-      {isDemo && (
-        <p className="mb-5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-          Демонстраційний профіль: усі дані та оголошення на цій сторінці тестові.
-        </p>
-      )}
 
       <section aria-labelledby="student-heading" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="h-20 bg-[#244393] sm:h-28" aria-hidden="true" />
@@ -233,11 +239,11 @@ export default function ProfilePage({
         </div>
       </section>
 
-      <section aria-labelledby="listings-heading" className="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:mt-10">
+      <section aria-labelledby="listings-heading" aria-busy={listingsLoading || busyId !== null} className="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:mt-10">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-5 py-5 sm:px-8">
           <div>
             <h2 id="listings-heading" className="text-lg font-bold text-slate-900 sm:text-xl">Мої оголошення</h2>
-            <p className="mt-1 text-sm text-slate-500">Усього: {listings.length}</p>
+            {!listingsLoading && !listingsError && <p className="mt-1 text-sm text-slate-500">Усього: {listings.length}</p>}
           </div>
           <Link
             to="/create"
@@ -247,6 +253,8 @@ export default function ProfilePage({
             Подати оголошення
           </Link>
         </div>
+
+        {actionError && <p role="alert" className="mx-5 mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700 sm:mx-8">{actionError}</p>}
 
         <div className="border-b border-slate-100 px-5 pt-4 sm:px-8">
           <div className="inline-flex border-b-2 border-[#244393] pb-3 text-sm font-semibold text-[#244393]">
@@ -272,9 +280,30 @@ export default function ProfilePage({
           </div>
         </div>
 
-        {filteredListings.length ? (
+        {listingsLoading ? (
+          <p role="status" className="flex items-center justify-center gap-2 px-6 py-14 text-sm text-slate-600">
+            <LoaderCircle aria-hidden="true" className="size-5 animate-spin motion-reduce:animate-none" />
+            Завантаження оголошень…
+          </p>
+        ) : listingsError ? (
+          <div role="alert" className="px-6 py-14 text-center text-sm text-slate-600">
+            <p>Не вдалося завантажити ваші оголошення.</p>
+            <button type="button" onClick={onRetryListings} className="mt-4 min-h-11 cursor-pointer rounded-xl bg-[#244393] px-5 font-semibold text-white hover:bg-[#1c3474] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244393]">
+              Спробувати ще раз
+            </button>
+          </div>
+        ) : filteredListings.length ? (
           <div className="grid gap-4 p-5 sm:p-8 lg:grid-cols-2">
-            {filteredListings.map((listing) => <ListingCard key={listing.id} listing={listing} />)}
+            {filteredListings.map((listing) => (
+              <ListingCard
+                key={listing.id}
+                listing={listing}
+                disabled={busyId !== null}
+                pending={busyId === listing.id}
+                onStatusChange={() => onStatusChange(listing)}
+                onDelete={() => onDelete(listing)}
+              />
+            ))}
           </div>
         ) : (
           <div className="flex flex-col items-center px-6 py-14 text-center sm:py-20">
@@ -289,6 +318,12 @@ export default function ProfilePage({
                 ? 'Створіть перше оголошення, щоб воно з’явилося тут.'
                 : 'Спробуйте вибрати інший статус або переглянути всі оголошення.'}
             </p>
+            {filter === 'all' && (
+              <Link to="/create" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#244393] px-5 text-sm font-semibold text-white hover:bg-[#1c3474] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244393]">
+                <Plus aria-hidden="true" className="size-4" />
+                Створити перше оголошення
+              </Link>
+            )}
             {filter !== 'all' && (
               <button
                 type="button"
@@ -303,4 +338,174 @@ export default function ProfilePage({
       </section>
     </div>
   )
+}
+
+function LoginRequired() {
+  return (
+    <div className="mx-auto flex min-h-[50vh] w-full max-w-7xl items-center justify-center px-4 py-14 sm:px-6 lg:px-8">
+      <section className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm sm:px-10">
+        <span className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-blue-50 text-[#244393]">
+          <UserRound aria-hidden="true" className="size-8" />
+        </span>
+        <h1 className="mt-6 text-2xl font-bold tracking-tight text-slate-900">Особистий профіль</h1>
+        <p className="mt-3 text-sm leading-6 text-slate-600">Увійдіть, щоб переглядати свої дані та статуси оголошень.</p>
+        <Link to="/login" className="mt-7 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#244393] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1c3474] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244393]">
+          Увійти
+        </Link>
+      </section>
+    </div>
+  )
+}
+
+function toListing(product: ProfileProduct): StudentListing {
+  return {
+    id: product.id, title: product.title, price: product.price,
+    status: product.status === 'ACTIVE' ? 'active' : 'sold',
+    imageUrl: product.images[0], location: product.location, createdAt: product.createdAt,
+  }
+}
+
+type ProfileResult = { retry: number; profile: CurrentProfile } | { retry: number; error: true }
+type ListingsResult = { retry: number; products: ProfileProduct[] } | { retry: number; error: true }
+
+function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
+  token: string
+  onUnauthorized: () => void
+  onProfileLoaded: (profile: CurrentProfile) => void
+}) {
+  const [retryProfile, setRetryProfile] = useState(0)
+  const [retryListings, setRetryListings] = useState(0)
+  const [profileResult, setProfileResult] = useState<ProfileResult | null>(null)
+  const [listingsResult, setListingsResult] = useState<ListingsResult | null>(null)
+  const [busyId, setBusyId] = useState<string | number | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const mutation = useRef<AbortController | null>(null)
+  const profile = profileResult?.retry === retryProfile && 'profile' in profileResult ? profileResult.profile : null
+  const profileError = profileResult?.retry === retryProfile && 'error' in profileResult
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getCurrentProfile(token, controller.signal).then(
+      (nextProfile) => {
+        if (!controller.signal.aborted) {
+          setProfileResult({ retry: retryProfile, profile: nextProfile })
+          onProfileLoaded(nextProfile)
+        }
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted) return
+        if (error instanceof ProfileApiError && [401, 403, 404].includes(error.status)) onUnauthorized()
+        else setProfileResult({ retry: retryProfile, error: true })
+      },
+    )
+    return () => controller.abort()
+  }, [token, retryProfile, onUnauthorized, onProfileLoaded])
+
+  useEffect(() => {
+    if (!profile) return
+    const controller = new AbortController()
+    getOwnProducts(token, controller.signal).then(
+      (products) => {
+        if (controller.signal.aborted) return
+        if (products.some((product) => product.userId !== profile.id)) {
+          setListingsResult({ retry: retryListings, error: true })
+          return
+        }
+        setListingsResult({ retry: retryListings, products })
+      },
+      (error: unknown) => {
+        if (controller.signal.aborted) return
+        if (error instanceof ProfileApiError && [401, 403].includes(error.status)) onUnauthorized()
+        else setListingsResult({ retry: retryListings, error: true })
+      },
+    )
+    return () => controller.abort()
+  }, [token, profile, retryListings, onUnauthorized])
+
+  useEffect(() => () => mutation.current?.abort(), [])
+
+  const performAction = async (listing: StudentListing, remove: boolean) => {
+    if (mutation.current || !profile) return
+    if (remove && !window.confirm(`Видалити оголошення «${listing.title}»? Цю дію неможливо скасувати.`)) return
+    const controller = new AbortController()
+    mutation.current = controller
+    setBusyId(listing.id)
+    setActionError(null)
+    try {
+      const id = String(listing.id)
+      if (remove) {
+        await deleteProfileProduct(token, id, controller.signal)
+        if (!controller.signal.aborted) {
+          setListingsResult((previous) => previous && 'products' in previous
+            ? { ...previous, products: previous.products.filter((product) => product.id !== id) } : previous)
+        }
+      } else {
+        const updated = await changeProductStatus(token, id, listing.status === 'active' ? 'SOLD' : 'ACTIVE', controller.signal)
+        if (controller.signal.aborted) return
+        if (updated.userId !== profile.id) throw new Error('Некоректна відповідь сервера')
+        setListingsResult((previous) => previous && 'products' in previous
+          ? { ...previous, products: previous.products.map((product) => product.id === id ? updated : product) } : previous)
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return
+      if (error instanceof ProfileApiError && error.status === 401) onUnauthorized()
+      else {
+        setActionError(error instanceof ProfileApiError ? error.message : 'Не вдалося виконати дію. Спробуйте ще раз.')
+        // A 403 can mean either lost ownership or an expired JWT. Check /me
+        // rather than treating a forbidden operation as a successful mutation.
+        if (error instanceof ProfileApiError && error.status === 403) setRetryProfile((value) => value + 1)
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        mutation.current = null
+        setBusyId(null)
+      }
+    }
+  }
+
+  if (profileError) {
+    return (
+      <div role="alert" className="mx-auto max-w-2xl px-4 py-20 text-center sm:px-6">
+        <h1 className="text-2xl font-bold text-slate-900">Не вдалося завантажити профіль</h1>
+        <p className="mt-3 text-slate-600">Перевірте з’єднання та спробуйте ще раз.</p>
+        <button type="button" onClick={() => setRetryProfile((value) => value + 1)} className="mt-6 min-h-11 cursor-pointer rounded-xl bg-[#244393] px-5 font-semibold text-white hover:bg-[#1c3474] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244393]">
+          Спробувати ще раз
+        </button>
+      </div>
+    )
+  }
+  if (!profile) {
+    return (
+      <p role="status" className="mx-auto flex max-w-2xl items-center justify-center gap-2 px-4 py-20 text-slate-600">
+        <LoaderCircle aria-hidden="true" className="size-5 animate-spin motion-reduce:animate-none" />
+        Завантаження профілю…
+      </p>
+    )
+  }
+
+  const currentListings = listingsResult?.retry === retryListings ? listingsResult : null
+  return (
+    <ProfileContent
+      student={profile}
+      listings={currentListings && 'products' in currentListings ? currentListings.products.map(toListing) : []}
+      listingsLoading={!currentListings}
+      listingsError={!!currentListings && 'error' in currentListings}
+      onRetryListings={() => setRetryListings((value) => value + 1)}
+      busyId={busyId}
+      actionError={actionError}
+      onStatusChange={(listing) => { void performAction(listing, false) }}
+      onDelete={(listing) => { void performAction(listing, true) }}
+    />
+  )
+}
+
+export default function ProfilePage() {
+  const { token, logout, signIn } = useAuth()
+  const updateUser = useCallback((profile: CurrentProfile) => {
+    if (!token) return
+    try { signIn(token, { name: profile.name }) } catch { /* Profile data remains available if its cache cannot be saved. */ }
+  }, [token, signIn])
+  return token
+    ? <AuthenticatedProfile key={token} token={token} onUnauthorized={logout} onProfileLoaded={updateUser} />
+    : <LoginRequired />
 }
