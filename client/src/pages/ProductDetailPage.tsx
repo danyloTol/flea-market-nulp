@@ -1,8 +1,18 @@
-import { useState } from 'react'
-import { ArrowLeft, GraduationCap, ImageOff, MapPin, Send, UserRound } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowLeft, GraduationCap, ImageOff, LoaderCircle, Mail, MapPin, Send, UserRound } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { demoProducts } from '../data/demoProducts'
-import type { ProductImage } from '../data/demoProducts'
+import { getProductDetails, type ProductDetails } from '../api/productDetails'
+import { getSellerContact } from '../utils/sellerContact'
+
+interface ProductImage {
+  url: string
+  alt: string
+}
+
+type ProductResult =
+  | { key: string; status: 'success'; product: ProductDetails }
+  | { key: string; status: 'not-found' }
+  | { key: string; status: 'error' }
 
 const priceFormatter = new Intl.NumberFormat('uk-UA', {
   style: 'currency',
@@ -60,7 +70,7 @@ function ProductGallery({ images }: { images: readonly ProductImage[] }) {
         <div role="group" aria-label="Вибрати фотографію" className="mt-4 flex min-w-0 gap-3 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-x-visible">
           {images.map((image, index) => (
             <button
-              key={image.url}
+              key={`${image.url}-${index}`}
               type="button"
               aria-label={`Фото ${index + 1}: ${image.alt}`}
               aria-pressed={selectedIndex === index}
@@ -82,11 +92,32 @@ function ProductGallery({ images }: { images: readonly ProductImage[] }) {
 
 export default function ProductDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const product = demoProducts.find((item) => item.id === id)
+  const [result, setResult] = useState<ProductResult | null>(null)
+  const [retry, setRetry] = useState(0)
+  const requestKey = JSON.stringify([id, retry])
 
-  if (!product) {
+  useEffect(() => {
+    if (!id) return
+    const controller = new AbortController()
+    getProductDetails(id, controller.signal).then(
+      (product) => {
+        if (controller.signal.aborted) return
+        setResult(product
+          ? { key: requestKey, status: 'success', product }
+          : { key: requestKey, status: 'not-found' })
+      },
+      () => {
+        if (!controller.signal.aborted) setResult({ key: requestKey, status: 'error' })
+      },
+    )
+    return () => controller.abort()
+  }, [id, requestKey])
+
+  const currentResult = result?.key === requestKey ? result : null
+
+  if (!id || currentResult?.status === 'not-found') {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-20 text-center sm:px-6">
+      <div role="status" className="mx-auto max-w-2xl px-4 py-20 text-center sm:px-6">
         <h1 className="text-2xl font-bold text-slate-900">Товар не знайдено</h1>
         <p className="mt-3 text-slate-600">Оголошення з таким номером відсутнє або було видалене.</p>
         <Link to="/" className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg px-3 font-medium text-[#244393] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244393]">
@@ -97,6 +128,39 @@ export default function ProductDetailPage() {
     )
   }
 
+  if (!currentResult) {
+    return (
+      <div role="status" aria-busy="true" className="mx-auto flex max-w-2xl items-center justify-center gap-3 px-4 py-20 text-slate-600 sm:px-6">
+        <LoaderCircle aria-hidden="true" className="size-5 animate-spin motion-reduce:animate-none" />
+        Завантаження оголошення…
+      </div>
+    )
+  }
+
+  if (currentResult.status === 'error') {
+    return (
+      <div role="alert" className="mx-auto max-w-2xl px-4 py-20 text-center sm:px-6">
+        <h1 className="text-2xl font-bold text-slate-900">Не вдалося завантажити оголошення</h1>
+        <p className="mt-3 text-slate-600">Перевір з’єднання та спробуй ще раз.</p>
+        <button
+          type="button"
+          onClick={() => setRetry((value) => value + 1)}
+          className="mt-6 inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl bg-[#244393] px-4 py-3 font-semibold text-white hover:bg-[#1b3270] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393]"
+        >
+          Спробувати ще раз
+        </button>
+        <Link to="/" className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 font-medium text-[#244393] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244393]">
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          На головну
+        </Link>
+      </div>
+    )
+  }
+
+  const { product } = currentResult
+  const images = product.images.map((url, index) => ({ url, alt: `${product.title} — фото ${index + 1}` }))
+  const contact = getSellerContact(product.user)
+
   return (
     <article className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
       <Link to="/" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-slate-600 hover:text-[#244393] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393]">
@@ -104,12 +168,8 @@ export default function ProductDetailPage() {
         На головну
       </Link>
 
-      <p className="mt-3 mb-6 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900">
-        Демонстраційне оголошення. Фотографії ілюстративні, дані продавця та Telegram-контакт — тестові.
-      </p>
-
-      <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-10">
-        <ProductGallery key={product.id} images={product.images} />
+      <div className="mt-3 grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-10">
+        <ProductGallery key={product.id} images={images} />
 
         <div className="min-w-0 space-y-6">
           <div>
@@ -121,8 +181,8 @@ export default function ProductDetailPage() {
 
           <dl className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
             <div>
-              <dt className="text-sm text-slate-500">Стан товару</dt>
-              <dd className="mt-1 font-medium text-slate-900">{product.condition}</dd>
+              <dt className="text-sm text-slate-500">Категорія</dt>
+              <dd className="mt-1 font-medium text-slate-900">{product.category.name}</dd>
             </div>
             <div>
               <dt className="flex items-center gap-2 text-sm text-slate-500">
@@ -140,33 +200,37 @@ export default function ProductDetailPage() {
                 <UserRound aria-hidden="true" className="size-6" />
               </span>
               <div className="min-w-0">
-                <p className="font-semibold break-words text-slate-900">{product.seller.name}</p>
-                <dl className="mt-2 space-y-2 text-sm leading-6 text-slate-600">
-                  <div>
-                    <dt className="flex items-center gap-1.5 font-medium text-slate-700">
-                      <GraduationCap aria-hidden="true" className="size-4 shrink-0" />
-                      Інститут
-                    </dt>
-                    <dd className="break-words [overflow-wrap:anywhere]">{product.seller.institute}</dd>
-                  </div>
-                  <div className="flex flex-wrap gap-x-1">
-                    <dt className="font-medium text-slate-700">Група:</dt>
-                    <dd>{product.seller.group}</dd>
-                  </div>
-                </dl>
+                <p className="font-semibold break-words text-slate-900">{product.user.name}</p>
+                {product.user.institute && (
+                  <dl className="mt-2 space-y-2 text-sm leading-6 text-slate-600">
+                    <div>
+                      <dt className="flex items-center gap-1.5 font-medium text-slate-700">
+                        <GraduationCap aria-hidden="true" className="size-4 shrink-0" />
+                        Інститут
+                      </dt>
+                      <dd className="break-words [overflow-wrap:anywhere]">{product.user.institute}</dd>
+                    </div>
+                  </dl>
+                )}
               </div>
             </div>
 
-            <a
-              href={`https://t.me/${product.seller.telegramUsername.replace(/^@/, '')}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Написати в Telegram (відкриється в новій вкладці)"
-              className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#244393] px-4 py-3 text-center font-semibold text-white transition-colors hover:bg-[#1b3270] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393]"
-            >
-              <Send aria-hidden="true" className="size-5 shrink-0" />
-              Написати в Telegram
-            </a>
+            {contact ? (
+              <a
+                href={contact.href}
+                target={contact.kind === 'telegram' ? '_blank' : undefined}
+                rel={contact.kind === 'telegram' ? 'noopener noreferrer' : undefined}
+                aria-label={contact.kind === 'telegram' ? 'Написати в Telegram (відкриється в новій вкладці)' : 'Написати продавцю на email'}
+                className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#244393] px-4 py-3 text-center font-semibold text-white transition-colors hover:bg-[#1b3270] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393]"
+              >
+                {contact.kind === 'telegram'
+                  ? <Send aria-hidden="true" className="size-5 shrink-0" />
+                  : <Mail aria-hidden="true" className="size-5 shrink-0" />}
+                {contact.kind === 'telegram' ? 'Написати в Telegram' : 'Написати на email'}
+              </a>
+            ) : (
+              <p className="mt-6 text-sm text-slate-500">Контакт продавця не вказано.</p>
+            )}
           </section>
         </div>
 
