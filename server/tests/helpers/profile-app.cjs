@@ -70,7 +70,8 @@ async function createProfileApp(count = 4) {
   const handlers = loadSource('src/controllers/productController.ts', { prisma, ProductStatus: { ACTIVE: 'ACTIVE', SOLD: 'SOLD' } },
     ['getProducts', 'getMyProducts', 'getProductById', 'createProduct', 'updateProductStatus', 'deleteProduct'])
   const { getMe } = loadSource('src/controllers/authController.ts', { prisma, jwt, bcrypt: {} }, ['getMe'])
-  const { authenticateToken } = loadSource('src/middleware/authMiddleware.ts', { jwt }, ['authenticateToken'])
+  const jwtSecret = 'profile-test-only-secret'
+  const { authenticateToken } = loadSource('src/middleware/authMiddleware.ts', { jwt, jwtSecret }, ['authenticateToken'])
   const { router } = loadSource('src/routes/productRoutes.ts', { Router: express.Router, ...handlers, authenticateToken }, ['router'])
   const app = express()
   app.use(express.json())
@@ -81,7 +82,7 @@ async function createProfileApp(count = 4) {
   })
   return {
     state, router, url: `http://127.0.0.1:${server.address().port}`,
-    token: (userId = 'owner-a') => jwt.sign({ userId, email: 'test@example.com' }, process.env.JWT_SECRET || 'fallback_secret_key', { expiresIn: '1h' }),
+    token: (userId = 'owner-a') => jwt.sign({ userId, email: 'test@example.com' }, jwtSecret, { expiresIn: '1h' }),
     close: () => new Promise((resolve) => server.close(resolve)),
   }
 }
