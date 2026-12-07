@@ -263,6 +263,11 @@ export const updateProductStatus = async (req: AuthRequest, res: Response): Prom
   try {
     const userId = req.userId;
     const { id } = req.params;
+
+    if (typeof id !== 'string') {
+      res.status(400).json({ message: 'Некоректний ідентифікатор товару' });
+      return;
+    }
     const { status } = req.body;
 
     if (!userId) {
@@ -313,6 +318,11 @@ export const deleteProduct = async (req: AuthRequest, res: Response): Promise<vo
   try {
     const userId = req.userId;
     const { id } = req.params;
+
+    if (typeof id !== 'string') {
+      res.status(400).json({ message: 'Некоректний ідентифікатор товару' });
+      return;
+    }
 
     if (!userId) {
       res.status(401).json({ message: 'Неавторизовано' });
