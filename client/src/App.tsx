@@ -3,6 +3,8 @@ import { AuthProvider } from './context/AuthContext'
 import Navbar from './components/layout/Navbar'
 import Footer from './components/layout/Footer'
 import HomePage from './pages/HomePage'
+import AuthPage from './pages/AuthPage'
+import CreateListingPage from './pages/CreateListingPage'
 import ProductDetailPage from './pages/ProductDetailPage'
 import ProfilePage from './pages/ProfilePage'
 import AuthPage from './pages/AuthPage'
@@ -21,6 +23,8 @@ function App() {
               <Route path="/catalog" element={<HomePage />} />
               {/* Деталі товару */}
               <Route path="/product/:id" element={<ProductDetailPage />} />
+              <Route path="/login" element={<AuthPage />} />
+              <Route path="/create" element={<CreateListingPage />} />
               {/* Профіль користувача */}
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/login" element={<AuthPage />} />
