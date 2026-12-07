@@ -63,7 +63,7 @@ const MAX_PHOTOS = 3;
 const MAX_FILE_SIZE_MB = 5;
 
 export default function CreateListingPage() {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -92,12 +92,17 @@ export default function CreateListingPage() {
 
   const handleToggleFree = (checked: boolean) => {
     setIsFree(checked);
-    if (checked) {
-      setPrice('0');
-      setErrors((prev) => ({ ...prev, price: undefined }));
-    } else {
-      setPrice('');
-    }
+    if (isLoading) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center text-sm text-gray-500">
+        Перевірка сесії...
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
   };
 
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {

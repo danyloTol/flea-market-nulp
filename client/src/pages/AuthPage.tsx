@@ -25,7 +25,10 @@ interface AuthApiResponse {
   token?: string;
   accessToken?: string;
   message?: string;
+  error?: string;
   user?: {
+    id?: string | number;
+    _id?: string;
     name?: string;
     email?: string;
     avatarUrl?: string;
@@ -44,15 +47,15 @@ export default function AuthPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { signIn, isAuthenticated } = useAuth();
+  const { signIn, isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
 
   // Якщо користувач вже авторизований — одразу перенаправляємо на головну
   useEffect(() => {
-    if (isAuthenticated) {
+    if (!isLoading && isAuthenticated) {
       navigate('/', { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, isLoading, navigate]);
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
@@ -97,29 +100,6 @@ export default function AuthPage() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleFallbackAuth = (): { token: string; userName: string } => {
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (mode === 'login' && password === 'wrong') {
-      throw new Error('Невірний пароль');
-    }
-
-    if (mode === 'register' && normalizedEmail === 'taken@lpnu.ua') {
-      throw new Error('Email вже зайнятий');
-    }
-
-    const fallbackName =
-      mode === 'register'
-        ? name.trim()
-        : normalizedEmail.split('@')[0] || 'Студент НУЛП';
-
-    const mockJwt = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${btoa(
-      unescape(encodeURIComponent(JSON.stringify({ email: normalizedEmail, exp: Date.now() + 86400000 }))),
-    )}.fmn_signature`;
-
-    return { token: mockJwt, userName: fallbackName };
-  };
-
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setServerError(null);
@@ -132,68 +112,78 @@ export default function AuthPage() {
       const endpoint =
         mode === 'login' ? '/api/auth/login' : '/api/auth/register';
 
+      const normalizedEmail = email.trim();
+      const trimmedName = name.trim();
+
       const payload =
         mode === 'login'
-          ? { email: email.trim(), password }
-          : { name: name.trim(), email: email.trim(), password };
+          ? { email: normalizedEmail, password }
+          : { name: trimmedName, email: normalizedEmail, password };
 
-      let token = '';
-      let userName = '';
-      let avatarUrl: string | undefined;
-
+      let response: Response;
       try {
-        const response = await fetch(endpoint, {
+        response = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
-
-        const contentType = response.headers.get('content-type') ?? '';
-
-        if (contentType.includes('application/json')) {
-          const data: AuthApiResponse = await response.json();
-
-          if (!response.ok) {
-            if (response.status === 401) {
-              throw new Error(data.message || 'Невірний email або пароль');
-            }
-            if (response.status === 409) {
-              throw new Error(data.message || 'Email вже зайнятий');
-            }
-            throw new Error(data.message || 'Помилка авторизації. Спробуйте ще раз.');
-          }
-
-          token = data.token || data.accessToken || '';
-          userName =
-            data.user?.name ||
-            (mode === 'register' ? name.trim() : email.trim().split('@')[0]);
-          avatarUrl = data.user?.avatarUrl;
-        } else {
-          // Якщо бекенд ще не підключений і Vite повернув HTML або 404
-          const fallback = handleFallbackAuth();
-          token = fallback.token;
-          userName = fallback.userName;
-        }
-      } catch (networkOrServerError) {
-        // Якщо це бізнес-помилка від бекенду — прокидаємо її далі
-        if (
-          networkOrServerError instanceof Error &&
-          networkOrServerError.message !== 'Failed to fetch'
-        ) {
-          throw networkOrServerError;
-        }
-
-        // Якщо сервер недоступний локально — використовуємо локальну сесію
-        const fallback = handleFallbackAuth();
-        token = fallback.token;
-        userName = fallback.userName;
+      } catch {
+        throw new Error(
+          'Сервер авторизації недоступний. Перевірте, чи запущений бекенд, і спробуйте ще раз.',
+        );
       }
 
+      const contentType = response.headers.get('content-type') ?? '';
+      if (!contentType.includes('application/json')) {
+        if (response.status >= 500 || response.status === 404) {
+          throw new Error(
+            'Сервер авторизації тимчасово недоступний. Спробуйте пізніше.',
+          );
+        }
+        throw new Error('Отримано некоректну відповідь від сервера.');
+      }
+
+      const data: AuthApiResponse = await response.json();
+
+      if (!response.ok) {
+        const apiMessage = data.message || data.error;
+
+        if (response.status === 401) {
+          throw new Error(apiMessage || 'Невірний email або пароль');
+        }
+        if (response.status === 409) {
+          throw new Error(apiMessage || 'Користувач із таким email вже існує');
+        }
+        if (response.status >= 500) {
+          throw new Error(
+            apiMessage || 'Сервер тимчасово недоступний. Спробуйте пізніше.',
+          );
+        }
+        throw new Error(
+          apiMessage || 'Не вдалося виконати запит. Перевірте введені дані.',
+        );
+      }
+
+      const token = data.token || data.accessToken || '';
       if (!token) {
-        throw new Error('Сервер не повернув токен доступу');
+        throw new Error('Сервер не повернув токен авторизації');
       }
 
-      signIn(token, { name: userName, ...(avatarUrl ? { avatarUrl } : {}) });
+      const userName =
+        data.user?.name?.trim() ||
+        (mode === 'register' ? trimmedName : normalizedEmail.split('@')[0]);
+
+      const userId = data.user?.id ?? data.user?._id;
+      const userEmail = data.user?.email || normalizedEmail;
+      const avatarUrl = data.user?.avatarUrl;
+
+      signIn(token, {
+        ...(userId !== undefined ? { id: userId } : {}),
+        name: userName,
+        email: userEmail,
+        ...(avatarUrl ? { avatarUrl } : {}),
+      });
+
       navigate('/', { replace: true });
     } catch (err) {
       const message =
