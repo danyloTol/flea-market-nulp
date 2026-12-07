@@ -13,14 +13,6 @@ export const getProducts = async (req: Request, res: Response): Promise<void> =>
   return listProducts(req, res, { status: ProductStatus.ACTIVE });
 };
 
-export const getMyProducts = async (req: AuthRequest, res: Response): Promise<void> => {
-  if (!req.userId) {
-    res.status(401).json({ message: 'Неавторизовано' });
-    return;
-  }
-  return listProducts(req, res, { userId: req.userId });
-};
-
 async function listProducts(req: Request, res: Response, where: Prisma.ProductWhereInput): Promise<void> {
   try {
     const {
