@@ -1,3 +1,4 @@
+import { jwtSecret } from '../config/jwt';
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 
@@ -27,10 +28,9 @@ export const authenticateToken = (
     return;
   }
 
-  const secret = process.env.JWT_SECRET || 'fallback_secret_key';
 
   try {
-    const decoded = jwt.verify(token, secret) as JwtPayload;
+    const decoded = jwt.verify(token, jwtSecret) as JwtPayload;
     req.userId = decoded.userId;
     req.userEmail = decoded.email;
     next();

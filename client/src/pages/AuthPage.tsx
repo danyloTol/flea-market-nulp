@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Mail,
   Lock,
@@ -46,13 +46,15 @@ export default function AuthPage() {
 
   const { signIn, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // FMN-41: дозволяємо повернення лише на відомий внутрішній маршрут.
+  const redirectAfterLogin = searchParams.get('next') === '/create' ? '/create' : '/';
 
-  // Якщо користувач вже авторизований — одразу перенаправляємо на головну
   useEffect(() => {
     if (isAuthenticated) {
-      navigate('/', { replace: true });
+      navigate(redirectAfterLogin, { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, navigate, redirectAfterLogin]);
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
@@ -194,7 +196,7 @@ export default function AuthPage() {
       }
 
       signIn(token, { name: userName, ...(avatarUrl ? { avatarUrl } : {}) });
-      navigate('/', { replace: true });
+      navigate(redirectAfterLogin, { replace: true });
     } catch (err) {
       const message =
         err instanceof Error

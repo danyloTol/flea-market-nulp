@@ -11,7 +11,7 @@ import { authenticateToken } from '../middleware/authMiddleware';
 
 const router = Router();
 
-// Публічні маршрути
+// /mine must precede /:id so it cannot be treated as a product ID.
 router.get('/', getProducts);
 router.get('/mine', authenticateToken, getMyProducts);
 router.get('/:id', getProductById);
