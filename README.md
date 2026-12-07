@@ -1,119 +1,27 @@
-# 🛍️ FleaMarket NULP
+# FleaMarket NULP
 
-> Студентська платформа для обміну та продажу речей у Національному університеті «Львівська політехніка».  
-> Швидко, зручно, серед своїх.
+FleaMarket NULP is a student marketplace for Lviv Polytechnic National University. Students can list items for sale or give them away, search the catalog, and contact sellers directly.
 
----
+## Beta release
 
-## 👥 Команда
+**Version `v0.1.0-beta.1`** is the first beta release of the marketplace. It covers the core listing workflow from publishing an item with photos to marking it as sold.
 
-| Роль | Ім'я |
-|------|------|
-| Team Lead / Full-Stack Architect | Толочко Данило |
-| UI/UX Designer & Frontend (Layout) | Дан Космін |
-| Frontend Developer (Catalog & Core UI) | Нем'ятий Данило |
-| Frontend Developer (Filters & Forms) | Стасишин Роман |
-| Content Manager / QA & Data Specialist | Іванцьо Богдан |
+### What you can do
 
----
+- Browse, search, and filter the catalog without signing in.
+- Open a listing by its direct link to see photos, price, location, and the seller’s available contact details.
+- Sign in and publish a listing with a category, location, price, and up to three photos.
+- View your active and sold listings in your profile, mark an item as sold, or delete your own listing.
 
-## 🛠️ Стек технологій
+Sold items remain in the seller’s profile and disappear from the active catalog.
 
-**Frontend:**
-- [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
-- [Vite 8](https://vite.dev/) — збірник проєкту
-- [Tailwind CSS v4](https://tailwindcss.com/) — стилізація
-- [React Router v7](https://reactrouter.com/) — маршрутизація
+### Known limitation
 
-**Backend:**
-- [Node.js](https://nodejs.org/) + [Express](https://expressjs.com/) — REST API сервер
-- [Prisma ORM](https://www.prisma.io/) — робота з базою даних
-- [PostgreSQL](https://www.postgresql.org/) (хмарний інстанс на [Neon.tech](https://neon.tech))
-- [bcrypt](https://www.npmjs.com/package/bcrypt) + [JWT](https://jwt.io/) — авторизація
+Session restoration is still being finalized. If a protected action fails after refreshing the page, sign out and sign in again.
 
-**Інфраструктура:**
-- [Cloudinary](https://cloudinary.com/) — зберігання фотографій товарів
-- [Vercel](https://vercel.com/) — хостинг фронтенду
-- [Render.com](https://render.com/) — хостинг бекенду
+## Tech stack
 
----
-
-## 🚀 Як запустити проєкт локально
-
-### Вимоги
-- [Node.js](https://nodejs.org/) версії 20 або вище
-- [Git](https://git-scm.com/)
-
-### 1. Клонувати репозиторій
-```bash
-git clone https://github.com/YOUR_USERNAME/flea-market-nulp.git
-cd flea-market-nulp
-```
-
-### 2. Запустити Frontend (client)
-```bash
-cd client
-npm install
-npm run dev
-```
-Відкриється на: `http://localhost:5173`
-
-### 3. Запустити Backend (server)
-```bash
-cd server
-npm install
-```
-
-Створити файл `.env` у папці `server` (на основі `.env.example`):
-```env
-DATABASE_URL="твій_рядок_підключення_до_PostgreSQL"
-JWT_SECRET="будь-який_довільний_секретний_рядок"
-PORT=5000
-```
-
-```bash
-npx prisma migrate deploy
-npx prisma db seed
-npm run dev
-```
-
-Команда `npx prisma db seed` створює або оновлює п’ять категорій за slug. Для демоданих є окрема команда `npm run seed:demo`: вона видаляє всі оголошення, категорії та користувачів у вибраній БД.
-
-Для інтеграційної перевірки задай `TEST_DATABASE_URL` для тестової PostgreSQL і виконай `npm run test:seed` із каталогу `server`. Тест створює тимчасову схему, застосовує міграцію, двічі запускає seed і перевіряє збереження категорій, користувача та оголошення.
-
-API буде доступне на: `http://localhost:5000`
-
----
-
-## 📁 Структура проєкту
-
-```
-flea-market-nulp/
-├── client/               # React + Vite (Frontend)
-│   └── src/
-│       ├── api/          # Функції запитів до бекенду
-│       ├── components/   # Перевикористовувані компоненти
-│       │   ├── layout/   # Navbar, Footer
-│       │   ├── product/  # ProductCard, FilterSidebar
-│       │   └── ui/       # Button, Input тощо
-│       ├── context/      # AuthContext (стан авторизації)
-│       ├── pages/        # Сторінки сайту
-│       └── types/        # TypeScript типи
-│
-└── server/               # Express + Prisma (Backend)
-    ├── prisma/
-    │   ├── schema.prisma # Схема бази даних
-    │   └── seed.ts       # Скрипт наповнення бази
-    └── src/
-        ├── routes/       # API маршрути
-        ├── middleware/   # JWT авторизація
-        └── index.ts      # Точка входу сервера
-```
-
----
-
-## 🔗 Корисні посилання
-
-- 📋 [Дошка завдань (Jira)](https://pigsinablanket.atlassian.net/jira/software/projects/FMN/boards/2?filter=&groupBy=none&atlOrigin=eyJpIjoiZmFjYzMyNTIxMWEyNDllYzhlMjE2MjU4MTFlYjk5MTgiLCJwIjoiaiJ9)
-- 🎨 [Макет у Figma](https://www.figma.com/make/PG3odnTEvngN3XkrlqNYdj/FleaMarket-NULP-Marketplace?t=0355o3thUrz7jhuJ-1)
-- 🌐 [Задеплоєний сайт](#) ← _буде після деплою_
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS
+- **Backend:** Node.js, Express, Prisma
+- **Database:** PostgreSQL
+- **Photo storage:** Cloudinary
