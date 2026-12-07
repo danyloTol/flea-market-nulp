@@ -72,10 +72,15 @@ PORT=5000
 ```
 
 ```bash
-npx prisma migrate dev
+npx prisma migrate deploy
 npx prisma db seed
 npm run dev
 ```
+
+Команда `npx prisma db seed` створює або оновлює п’ять категорій за slug. Для демоданих є окрема команда `npm run seed:demo`: вона видаляє всі оголошення, категорії та користувачів у вибраній БД.
+
+Для інтеграційної перевірки задай `TEST_DATABASE_URL` для тестової PostgreSQL і виконай `npm run test:seed` із каталогу `server`. Тест створює тимчасову схему, застосовує міграцію, двічі запускає seed і перевіряє збереження категорій, користувача та оголошення.
+
 API буде доступне на: `http://localhost:5000`
 
 ---
