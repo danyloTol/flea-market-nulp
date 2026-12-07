@@ -28,6 +28,11 @@ app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', message: 'FleaMarket NULP Server is running!' });
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, (error?: Error) => {
+  if (error) {
+    console.error(`Failed to listen on port ${PORT}:`, error);
+    process.exitCode = 1;
+    return;
+  }
   console.log(`🚀 Server started on http://localhost:${PORT}`);
 });
