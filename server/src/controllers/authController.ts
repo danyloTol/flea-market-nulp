@@ -1,3 +1,4 @@
+import { jwtSecret } from '../config/jwt';
 import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
@@ -9,8 +10,7 @@ const JWT_EXPIRES_IN = '7d';
 
 // Генератор токена
 const generateToken = (userId: string, email: string): string => {
-  const secret = process.env.JWT_SECRET || 'fallback_secret_key';
-  return jwt.sign({ userId, email }, secret, { expiresIn: JWT_EXPIRES_IN });
+  return jwt.sign({ userId, email }, jwtSecret, { expiresIn: JWT_EXPIRES_IN });
 };
 
 // 1. Реєстрація нового студента (POST /api/auth/register)

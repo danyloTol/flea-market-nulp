@@ -19,10 +19,11 @@ export type AuthUser = {
 
 type AuthSession = {
   token: string
-  user: AuthUser
+  user: AuthUser | null
 }
 
 type AuthContextValue = {
+  token: string | null
   user: AuthUser | null
   isAuthenticated: boolean
   signIn: (token: string, user: AuthUser) => void
@@ -37,13 +38,15 @@ function readStoredSession(): AuthSession | null {
   try {
     const token = localStorage.getItem(AUTH_TOKEN_KEY)
     const storedUser = localStorage.getItem(AUTH_USER_KEY)
-    if (!token || !storedUser) return null
+    if (!token?.trim()) return null
+    if (!storedUser) return { token, user: null }
 
-    const parsed: unknown = JSON.parse(storedUser)
-    if (!parsed || typeof parsed !== 'object') return null
+    let parsed: unknown
+    try { parsed = JSON.parse(storedUser) } catch { return { token, user: null } }
+    if (!parsed || typeof parsed !== 'object') return { token, user: null }
 
     const record = parsed as Record<string, unknown>
-    if (typeof record.name !== 'string' || !record.name.trim()) return null
+    if (typeof record.name !== 'string' || !record.name.trim()) return { token, user: null }
 
     return {
       token,
@@ -82,6 +85,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.removeItem(AUTH_TOKEN_KEY)
       localStorage.removeItem(AUTH_USER_KEY)
+    } catch {
+      // End the in-memory session even when browser storage is unavailable.
     } finally {
       setSession(null)
     }
@@ -104,6 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthContextValue>(
     () => ({
+      token: session?.token ?? null,
       user: session?.user ?? null,
       isAuthenticated: session !== null,
       signIn,

@@ -89,7 +89,7 @@ export default function CreateListingPage() {
   }, []);
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login?next=%2Fcreate" replace />;
   }
 
   const handleToggleFree = (checked: boolean) => {
@@ -283,7 +283,7 @@ export default function CreateListingPage() {
     <div className="mx-auto w-full min-w-0 max-w-3xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       <div className="mb-6">
         <Link
-          to="/"
+          to="/catalog"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 transition-colors hover:text-gray-900"
         >
           <ArrowLeft className="h-4 w-4" />
