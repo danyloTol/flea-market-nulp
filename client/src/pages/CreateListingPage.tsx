@@ -13,36 +13,8 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { useAuth, AUTH_TOKEN_KEY } from '../context/AuthContext';
-import type { CategoryId, LocationId } from '../types/filters';
-
-type ListingCategory = Exclude<CategoryId, 'all'>;
-type ListingLocation = Exclude<LocationId, 'all'>;
-
-interface SelectOption<T extends string> {
-  value: T;
-  label: string;
-}
-
-const CATEGORIES: readonly SelectOption<ListingCategory>[] = [
-  { value: 'books', label: 'Навчальні матеріали та книги' },
-  { value: 'electronics', label: 'Електроніка та гаджети' },
-  { value: 'dorm', label: 'Для гуртожитку та побуту' },
-  { value: 'clothes', label: 'Одяг та аксесуари' },
-  { value: 'sport', label: 'Спорт та відпочинок' },
-];
-
-const LOCATIONS: readonly SelectOption<ListingLocation>[] = [
-  { value: 'guk', label: 'Головний навчальний корпус (ГУК)' },
-  { value: 'corpus-1', label: '1-й навчальний корпус' },
-  { value: 'corpus-4', label: '4-й навчальний корпус' },
-  { value: 'corpus-5', label: '5-й навчальний корпус' },
-  { value: 'corpus-19', label: '19-й навчальний корпус' },
-  { value: 'studmistechko', label: 'Студмістечко (загальне)' },
-  { value: 'dorm-1', label: 'Гуртожиток №1' },
-  { value: 'dorm-3', label: 'Гуртожиток №3' },
-  { value: 'dorm-8', label: 'Гуртожиток №8' },
-  { value: 'dorm-11', label: 'Гуртожиток №11' },
-];
+import { getCategories, type ProductCategory } from '../api/products';
+import { NULP_LOCATION_OPTIONS } from '../types/filters';
 
 interface PhotoPreview {
   id: string;
@@ -69,10 +41,14 @@ export default function CreateListingPage() {
   const validationSummaryRef = useRef<HTMLDivElement | null>(null);
   const submitErrorRef = useRef<HTMLDivElement | null>(null);
 
+  const [categories, setCategories] = useState<ProductCategory[]>([]);
+  const [isLoadingCategories, setIsLoadingCategories] = useState(true);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<ListingCategory | ''>('');
-  const [location, setLocation] = useState<ListingLocation | ''>('');
+  const [category, setCategory] = useState('');
+  const [location, setLocation] = useState('');
   const [price, setPrice] = useState('');
   const [isFree, setIsFree] = useState(false);
   const [photos, setPhotos] = useState<PhotoPreview[]>([]);
@@ -80,6 +56,33 @@ export default function CreateListingPage() {
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setIsLoadingCategories(true);
+    setCategoriesError(null);
+
+    getCategories(controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setCategories(data);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setCategoriesError(
+            error instanceof Error ? error.message : 'Не вдалося завантажити категорії',
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingCategories(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -197,9 +200,9 @@ export default function CreateListingPage() {
     if (!isFree) {
       const numericPrice = Number(price);
       if (price.trim() === '' || Number.isNaN(numericPrice)) {
-        nextErrors.price = 'Вкажіть ціну або позначте «Віддам задарма»';
+        nextErrors.price = 'Вкажіть ціну або позначте «Віддам безкоштовно»';
       } else if (numericPrice <= 0) {
-        nextErrors.price = 'Ціна має бути більшою за 0 ₴ (або оберіть «Віддам задарма»)';
+        nextErrors.price = 'Ціна має бути більшою за 0 ₴ (або оберіть «Віддам безкоштовно»)';
       } else if (numericPrice > 1000000) {
         nextErrors.price = 'Вказана занадто велика ціна';
       }
@@ -229,13 +232,22 @@ export default function CreateListingPage() {
         imageForm.append('image', photo.file);
         let uploadResponse: Response;
         try {
-          uploadResponse = await fetch('/api/upload', { method: 'POST', body: imageForm });
+          uploadResponse = await fetch('/api/upload', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+            body: imageForm,
+          });
         } catch {
           throw new Error('Не вдалося завантажити фото. Перевірте підключення до сервера.');
         }
         const uploadResult: unknown = await uploadResponse.json().catch(() => null);
-        if (!uploadResponse.ok || !uploadResult || typeof uploadResult !== 'object' ||
-            !('url' in uploadResult) || typeof uploadResult.url !== 'string') {
+        if (
+          !uploadResponse.ok ||
+          !uploadResult ||
+          typeof uploadResult !== 'object' ||
+          !('url' in uploadResult) ||
+          typeof uploadResult.url !== 'string'
+        ) {
           throw new Error('Помилка завантаження фотографії. Оголошення не опубліковано.');
         }
         uploadedImages.push(uploadResult.url);
@@ -245,13 +257,16 @@ export default function CreateListingPage() {
       try {
         response = await fetch('/api/products', {
           method: 'POST',
-          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
           body: JSON.stringify({
             title: title.trim(),
             description: description.trim(),
             price: isFree ? 0 : Number(price),
             categoryId: category,
-            location: LOCATIONS.find((item) => item.value === location)?.label ?? location,
+            location,
             images: uploadedImages,
           }),
         });
@@ -261,12 +276,19 @@ export default function CreateListingPage() {
 
       const result: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        const message = result && typeof result === 'object' && 'message' in result &&
-          typeof result.message === 'string' ? result.message : 'Не вдалося опублікувати оголошення.';
+        const message =
+          result &&
+          typeof result === 'object' &&
+          'message' in result &&
+          typeof result.message === 'string'
+            ? result.message
+            : 'Не вдалося опублікувати оголошення.';
         throw new Error(message);
       }
-      const product = result && typeof result === 'object' && 'product' in result ? result.product : null;
-      const productId = product && typeof product === 'object' && 'id' in product ? product.id : null;
+      const product =
+        result && typeof result === 'object' && 'product' in result ? result.product : null;
+      const productId =
+        product && typeof product === 'object' && 'id' in product ? product.id : null;
       if (typeof productId !== 'string' && typeof productId !== 'number') {
         throw new Error('Сервер не повернув ID створеного оголошення.');
       }
@@ -283,7 +305,7 @@ export default function CreateListingPage() {
     <div className="mx-auto w-full min-w-0 max-w-3xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       <div className="mb-6">
         <Link
-          to="/catalog"
+          to="/"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 transition-colors hover:text-gray-900"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -310,23 +332,31 @@ export default function CreateListingPage() {
       )}
 
       {Object.keys(errors).length > 0 && (
-        <div ref={validationSummaryRef} tabIndex={-1} role="alert"
-          className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-red-500">
+        <div
+          ref={validationSummaryRef}
+          tabIndex={-1}
+          role="alert"
+          className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-red-500"
+        >
           <p className="font-semibold">Перевірте поля форми:</p>
           <ul className="mt-2 list-inside list-disc space-y-1 break-words [overflow-wrap:anywhere]">
-            {Object.values(errors).filter(Boolean).map((error) => <li key={error}>{error}</li>)}
+            {Object.values(errors)
+              .filter(Boolean)
+              .map((error) => (
+                <li key={error}>{error}</li>
+              ))}
           </ul>
         </div>
       )}
+
       <form onSubmit={handleSubmit} noValidate className="min-w-0 space-y-6">
         <section className="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-gray-900">
-                Фотографії товару
-              </h2>
+              <h2 className="text-base font-semibold text-gray-900">Фотографії товару</h2>
               <p className="mt-0.5 text-xs text-gray-500">
-                Додайте до {MAX_PHOTOS} фотографій (JPG, PNG або WebP, до {MAX_FILE_SIZE_MB} МБ кожна). Перше фото буде обкладинкою.
+                Додайте до {MAX_PHOTOS} фотографій (JPG, PNG або WebP, до {MAX_FILE_SIZE_MB} МБ
+                кожна). Перше фото буде обкладинкою.
               </p>
             </div>
             <span className="rounded-lg bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700">
@@ -382,22 +412,15 @@ export default function CreateListingPage() {
             )}
           </div>
 
-          {errors.photos && (
-            <p className="mt-2.5 text-xs text-red-600">{errors.photos}</p>
-          )}
+          {errors.photos && <p className="mt-2.5 text-xs text-red-600">{errors.photos}</p>}
         </section>
 
         <section className="min-w-0 space-y-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
-          <h2 className="text-base font-semibold text-gray-900">
-            Основна інформація
-          </h2>
+          <h2 className="text-base font-semibold text-gray-900">Основна інформація</h2>
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label
-                htmlFor="listing-title"
-                className="text-sm font-medium text-gray-700"
-              >
+              <label htmlFor="listing-title" className="text-sm font-medium text-gray-700">
                 Назва оголошення <span className="text-red-500">*</span>
               </label>
               <span className="text-xs text-gray-400">{title.length}/80</span>
@@ -418,9 +441,7 @@ export default function CreateListingPage() {
                   : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
               }`}
             />
-            {errors.title && (
-              <p className="mt-1 text-xs text-red-600">{errors.title}</p>
-            )}
+            {errors.title && <p className="mt-1 text-xs text-red-600">{errors.title}</p>}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -435,28 +456,30 @@ export default function CreateListingPage() {
               <select
                 id="listing-category"
                 value={category}
+                disabled={isLoadingCategories || Boolean(categoriesError)}
                 onChange={(e) => {
-                  setCategory(e.target.value as ListingCategory | '');
+                  setCategory(e.target.value);
                   if (errors.category) {
                     setErrors((prev) => ({ ...prev, category: undefined }));
                   }
                 }}
-                className={`w-full rounded-xl border bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 ${
+                className={`w-full rounded-xl border bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 disabled:opacity-60 ${
                   errors.category
                     ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
                     : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
                 }`}
               >
-                <option value="">Оберіть категорію...</option>
-                {CATEGORIES.map((cat) => (
-                  <option key={cat.value} value={cat.value}>
-                    {cat.label}
+                <option value="">
+                  {isLoadingCategories ? 'Завантаження категорій...' : 'Оберіть категорію...'}
+                </option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
                   </option>
                 ))}
               </select>
-              {errors.category && (
-                <p className="mt-1 text-xs text-red-600">{errors.category}</p>
-              )}
+              {categoriesError && <p className="mt-1 text-xs text-red-600">{categoriesError}</p>}
+              {errors.category && <p className="mt-1 text-xs text-red-600">{errors.category}</p>}
             </div>
 
             <div>
@@ -471,7 +494,7 @@ export default function CreateListingPage() {
                 id="listing-location"
                 value={location}
                 onChange={(e) => {
-                  setLocation(e.target.value as ListingLocation | '');
+                  setLocation(e.target.value);
                   if (errors.location) {
                     setErrors((prev) => ({ ...prev, location: undefined }));
                   }
@@ -483,15 +506,13 @@ export default function CreateListingPage() {
                 }`}
               >
                 <option value="">Оберіть локацію зустрічі...</option>
-                {LOCATIONS.map((loc) => (
-                  <option key={loc.value} value={loc.value}>
+                {NULP_LOCATION_OPTIONS.map((loc) => (
+                  <option key={loc.id} value={loc.id}>
                     {loc.label}
                   </option>
                 ))}
               </select>
-              {errors.location && (
-                <p className="mt-1 text-xs text-red-600">{errors.location}</p>
-              )}
+              {errors.location && <p className="mt-1 text-xs text-red-600">{errors.location}</p>}
             </div>
           </div>
 
@@ -504,15 +525,13 @@ export default function CreateListingPage() {
                 <FileText className="h-4 w-4 text-gray-400" />
                 Опис товару <span className="text-red-500">*</span>
               </label>
-              <span className="text-xs text-gray-400">
-                {description.length}/1000
-              </span>
+              <span className="text-xs text-gray-400">{description.length}/1000</span>
             </div>
             <textarea
               id="listing-description"
               rows={4}
               maxLength={1000}
-              placeholder="Опишіть стан речі, характеристики, причину продажу або зручний час для зустрічі біля корпусу..."
+              placeholder="Опишіть стан речі, нюанси використання, зручний час для зустрічі..."
               value={description}
               onChange={(e) => {
                 setDescription(e.target.value);
@@ -532,61 +551,51 @@ export default function CreateListingPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-xs">
-          <h2 className="text-base font-semibold text-gray-900">Вартість</h2>
+        <section className="min-w-0 space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
+          <h2 className="text-base font-semibold text-gray-900">Ціна</h2>
 
-          <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
-            <div className="min-w-0 flex-1">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+            <div className="flex-1">
               <label
                 htmlFor="listing-price"
                 className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700"
               >
                 <Banknote className="h-4 w-4 text-gray-400" />
-                Ціна (грн) {!isFree && <span className="text-red-500">*</span>}
+                Вартість (грн) <span className="text-red-500">*</span>
               </label>
-              <div className="relative">
-                <input
-                  id="listing-price"
-                  type="number"
-                  min={0}
-                  step={1}
-                  disabled={isFree}
-                  placeholder={isFree ? '0' : 'Наприклад, 250'}
-                  value={isFree ? '0' : price}
-                  onChange={(e) => {
-                    setPrice(e.target.value);
-                    if (errors.price) {
-                      setErrors((prev) => ({ ...prev, price: undefined }));
-                    }
-                  }}
-                  className={`w-full rounded-xl border pr-10 pl-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 ${
-                    errors.price
-                      ? 'border-red-400 bg-gray-50 focus:border-red-500 focus:ring-red-500/20'
-                      : 'border-gray-200 bg-gray-50 focus:border-blue-500 focus:bg-white focus:ring-blue-500/20'
-                  }`}
-                />
-                <span className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-sm font-medium text-gray-400">
-                  ₴
-                </span>
-              </div>
-              {errors.price && (
-                <p className="mt-1 text-xs text-red-600">{errors.price}</p>
-              )}
+              <input
+                id="listing-price"
+                type="number"
+                min={0}
+                step={1}
+                disabled={isFree}
+                placeholder="0"
+                value={price}
+                onChange={(e) => {
+                  setPrice(e.target.value);
+                  if (errors.price) setErrors((prev) => ({ ...prev, price: undefined }));
+                }}
+                className={`w-full rounded-xl border bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:bg-white focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+                  errors.price
+                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
+                    : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                }`}
+              />
             </div>
 
-            <div className="sm:pt-7">
-              <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-medium text-gray-800 transition-colors hover:bg-gray-100 select-none">
-                <input
-                  type="checkbox"
-                  checked={isFree}
-                  onChange={(e) => handleToggleFree(e.target.checked)}
-                  className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
-                />
-                <Gift className="h-4 w-4 text-emerald-600" />
-                <span>Віддам задарма</span>
-              </label>
-            </div>
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 select-none">
+              <input
+                type="checkbox"
+                checked={isFree}
+                onChange={(e) => handleToggleFree(e.target.checked)}
+                className="h-4 w-4 cursor-pointer rounded border-gray-300 text-blue-600 accent-blue-600 focus:ring-blue-500"
+              />
+              <Gift className="h-4 w-4 text-emerald-600" />
+              <span>Віддам безкоштовно</span>
+            </label>
           </div>
+
+          {errors.price && <p className="text-xs text-red-600">{errors.price}</p>}
         </section>
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -599,12 +608,10 @@ export default function CreateListingPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-center text-sm font-semibold text-white shadow-xs transition-all hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60 sm:w-auto sm:px-6"
+            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-medium text-white shadow-xs transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <CheckCircle2 className="h-4 w-4" />
-            <span>
-              {isSubmitting ? 'Публікація...' : 'Опублікувати оголошення'}
-            </span>
+            <span>{isSubmitting ? 'Публікація...' : 'Опублікувати оголошення'}</span>
           </button>
         </div>
       </form>

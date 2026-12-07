@@ -10,31 +10,18 @@ import {
 } from 'lucide-react';
 import {
   INITIAL_FILTERS,
+  NULP_LOCATION_OPTIONS,
   type FilterState,
   type FilterOption,
 } from '../../types/filters';
 
-const CATEGORIES: FilterOption[] = [
+const DEFAULT_CATEGORIES: FilterOption[] = [
   { id: 'all', label: 'Усі категорії' },
-  { id: 'books', label: 'Книги та конспекти' },
-  { id: 'electronics', label: 'Техніка та гаджети' },
-  { id: 'dorm', label: 'Для гуртожитку та побуту' },
-  { id: 'clothes', label: 'Одяг та взуття' },
-  { id: 'sport', label: 'Спорт та відпочинок' },
 ];
 
-const NULP_LOCATIONS: FilterOption[] = [
+const DEFAULT_LOCATIONS: FilterOption[] = [
   { id: 'all', label: 'Будь-який корпус або гуртожиток' },
-  { id: 'guk', label: 'Головний корпус (ГУК)' },
-  { id: 'corpus-1', label: '1-й навчальний корпус' },
-  { id: 'corpus-4', label: '4-й навчальний корпус' },
-  { id: 'corpus-5', label: '5-й навчальний корпус' },
-  { id: 'corpus-19', label: '19-й навчальний корпус' },
-  { id: 'studmistechko', label: 'Студмістечко' },
-  { id: 'dorm-1', label: 'Гуртожиток №1' },
-  { id: 'dorm-3', label: 'Гуртожиток №3' },
-  { id: 'dorm-8', label: 'Гуртожиток №8' },
-  { id: 'dorm-11', label: 'Гуртожиток №11' },
+  ...NULP_LOCATION_OPTIONS,
 ];
 
 interface FilterSidebarProps {
@@ -47,8 +34,8 @@ interface FilterSidebarProps {
 
 export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   filters: externalFilters,
-  categories = CATEGORIES,
-  locations = NULP_LOCATIONS,
+  categories = DEFAULT_CATEGORIES,
+  locations = DEFAULT_LOCATIONS,
   onChange,
   onReset,
 }) => {

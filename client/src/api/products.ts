@@ -1,4 +1,4 @@
-import type { FilterOption } from '../types/filters'
+import { NULP_LOCATION_OPTIONS, type FilterOption } from '../types/filters'
 
 export interface ProductCategory {
   id: string
@@ -24,6 +24,10 @@ export interface ProductsResponse {
     limit: number
     totalPages: number
   }
+}
+
+interface CategoriesResponse {
+  data: ProductCategory[]
 }
 
 interface ProductsQuery {
@@ -60,36 +64,27 @@ export async function getProducts(
   return response.json()
 }
 
-// The API has no category/location dictionaries. Read every unfiltered page so
-// options use real category UUIDs and location strings, including later pages.
-export async function getCatalogOptions(signal?: AbortSignal): Promise<CatalogOptions> {
-  const categories = new Map<string, FilterOption>()
-  const locations = new Set<string>()
-  let page = 1
-  let totalPages = 1
+export async function getCategories(signal?: AbortSignal): Promise<ProductCategory[]> {
+  const response = await fetch(`${apiBaseUrl}/categories`, { signal })
+  if (!response.ok) throw new Error('Не вдалося завантажити категорії')
+  const result = (await response.json()) as CategoriesResponse
+  return Array.isArray(result.data) ? result.data : []
+}
 
-  do {
-    const result = await getProducts(createProductsQuery({ page, limit: 50 }), signal)
-    for (const product of result.data) {
-      categories.set(product.category.id, {
-        id: product.category.id,
-        label: product.category.name,
-      })
-      locations.add(product.location)
-    }
-    totalPages = result.pagination.totalPages
-    page += 1
-  } while (page <= totalPages)
+export async function getCatalogOptions(signal?: AbortSignal): Promise<CatalogOptions> {
+  const apiCategories = await getCategories(signal)
 
   return {
     categories: [
       { id: 'all', label: 'Усі категорії' },
-      ...Array.from(categories.values()).sort((a, b) => a.label.localeCompare(b.label, 'uk')),
+      ...apiCategories.map((cat) => ({
+        id: cat.id,
+        label: cat.name,
+      })),
     ],
     locations: [
       { id: 'all', label: 'Будь-який корпус або гуртожиток' },
-      ...Array.from(locations).sort((a, b) => a.localeCompare(b, 'uk', { numeric: true }))
-        .map((location) => ({ id: location, label: location })),
+      ...NULP_LOCATION_OPTIONS,
     ],
   }
 }

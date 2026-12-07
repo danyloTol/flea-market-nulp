@@ -7,8 +7,6 @@ import AuthPage from './pages/AuthPage'
 import CreateListingPage from './pages/CreateListingPage'
 import ProductDetailPage from './pages/ProductDetailPage'
 import ProfilePage from './pages/ProfilePage'
-import AuthPage from './pages/AuthPage'
-import CreateListingPage from './pages/CreateListingPage'
 
 function App() {
   return (

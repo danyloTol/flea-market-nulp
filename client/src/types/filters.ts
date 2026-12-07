@@ -1,35 +1,17 @@
-export type CategoryId =
-  | 'all'
-  | 'books'
-  | 'electronics'
-  | 'dorm'
-  | 'clothes'
-  | 'sport';
-
-export type LocationId =
-  | 'all'
-  | 'guk'
-  | 'corpus-1'
-  | 'corpus-4'
-  | 'corpus-5'
-  | 'corpus-19'
-  | 'studmistechko'
-  | 'dorm-1'
-  | 'dorm-3'
-  | 'dorm-8'
-  | 'dorm-11';
-
-export interface FilterState {
-  category: string;
-  location: string;
-  priceFrom: string;
-  priceTo: string;
-  onlyFree: boolean;
-}
+export type CategoryId = string;
+export type LocationId = string;
 
 export interface FilterOption {
   id: string;
   label: string;
+}
+
+export interface FilterState {
+  category: CategoryId;
+  location: LocationId;
+  priceFrom: string;
+  priceTo: string;
+  onlyFree: boolean;
 }
 
 export const INITIAL_FILTERS: FilterState = {
@@ -39,3 +21,16 @@ export const INITIAL_FILTERS: FilterState = {
   priceTo: '',
   onlyFree: false,
 };
+
+export const NULP_LOCATION_OPTIONS: readonly FilterOption[] = [
+  { id: 'Головний навчальний корпус (ГУК)', label: 'Головний навчальний корпус (ГУК)' },
+  { id: '1-й навчальний корпус', label: '1-й навчальний корпус' },
+  { id: '4-й навчальний корпус', label: '4-й навчальний корпус' },
+  { id: '5-й навчальний корпус', label: '5-й навчальний корпус' },
+  { id: '19-й навчальний корпус', label: '19-й навчальний корпус' },
+  { id: 'Студмістечко', label: 'Студмістечко' },
+  { id: 'Гуртожиток №1', label: 'Гуртожиток №1' },
+  { id: 'Гуртожиток №3', label: 'Гуртожиток №3' },
+  { id: 'Гуртожиток №8', label: 'Гуртожиток №8' },
+  { id: 'Гуртожиток №11', label: 'Гуртожиток №11' },
+];
