@@ -3,6 +3,11 @@ import { Prisma, ProductStatus } from '@prisma/client';
 import prisma from '../prisma';
 import { AuthRequest } from '../middleware/authMiddleware';
 
+function isPhotoUrl(value: unknown): boolean {
+  if (typeof value !== 'string' || !/^https?:\/\//i.test(value) || /\s/.test(value)) return false;
+  return URL.canParse(value);
+}
+
 // 1. Отримання списку товарів (Публічний роут)
 export const getProducts = async (req: Request, res: Response): Promise<void> => {
   return listProducts(req, res, { status: ProductStatus.ACTIVE });
@@ -98,6 +103,42 @@ async function listProducts(req: Request, res: Response, where: Prisma.ProductWh
   }
 }
 
+// Own listings include both ACTIVE and SOLD; ownership comes only from the JWT.
+export const getMyProducts = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.userId) {
+      res.status(401).json({ message: 'Неавторизовано' });
+      return;
+    }
+
+    const requestedPage = Number(req.query.page);
+    const requestedLimit = Number(req.query.limit);
+    const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+    const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(50, requestedLimit) : 12;
+    const where: Prisma.ProductWhereInput = {
+      userId: req.userId,
+      status: { in: [ProductStatus.ACTIVE, ProductStatus.SOLD] },
+    };
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        include: { category: { select: { id: true, name: true, slug: true } } },
+      }),
+      prisma.product.count({ where }),
+    ]);
+    res.status(200).json({
+      data: products,
+      pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    });
+  } catch (error) {
+    console.error('Помилка отримання власних оголошень:', error);
+    res.status(500).json({ message: 'Помилка сервера при отриманні власних оголошень' });
+  }
+};
+
 // 2. Отримання деталей товару за ID (Публічний роут)
 export const getProductById = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -148,19 +189,39 @@ export const createProduct = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    const { title, description, price, images, location, categoryId } = req.body;
+    const { title, description, price = 0, images = [], location, categoryId } = req.body ?? {};
 
     // Валідація обов'язкових полів
-    if (!title || !description || !location || !categoryId) {
+    if (typeof title !== 'string' || title.trim().length < 4 || title.trim().length > 80) {
+      res.status(400).json({ message: 'Назва має містити від 4 до 80 символів' });
+      return;
+    }
+    if (typeof description !== 'string' || description.trim().length < 15) {
+      res.status(400).json({ message: 'Опис має містити щонайменше 15 символів' });
+      return;
+    }
+    if (typeof location !== 'string' || !location.trim() ||
+        typeof categoryId !== 'string' || !categoryId.trim()) {
       res.status(400).json({
-        message: "Обов'язкові поля: title, description, location, categoryId",
+        message: 'Вкажіть локацію та категорію',
       });
+      return;
+    }
+
+    const numericPrice = typeof price === 'string' && price.trim() ? Number(price) : price;
+    if (typeof numericPrice !== 'number' || !Number.isFinite(numericPrice) ||
+        numericPrice < 0 || numericPrice > 1_000_000) {
+      res.status(400).json({ message: 'Ціна має бути числом від 0 до 1 000 000 грн' });
+      return;
+    }
+    if (!Array.isArray(images) || images.length > 3 || !images.every(isPhotoUrl)) {
+      res.status(400).json({ message: 'Передайте масив із максимум трьох HTTP або HTTPS посилань на фото' });
       return;
     }
 
     // Перевірка існування категорії
     const categoryExists = await prisma.category.findUnique({
-      where: { id: String(categoryId) },
+      where: { id: categoryId.trim() },
     });
 
     if (!categoryExists) {
@@ -170,14 +231,14 @@ export const createProduct = async (req: AuthRequest, res: Response): Promise<vo
 
     const newProduct = await prisma.product.create({
       data: {
-        title: String(title).trim(),
-        description: String(description).trim(),
-        price: Number(price) >= 0 ? Number(price) : 0,
-        images: Array.isArray(images) ? images : [],
-        location: String(location).trim(),
+        title: title.trim(),
+        description: description.trim(),
+        price: numericPrice,
+        images,
+        location: location.trim(),
         status: ProductStatus.ACTIVE,
         userId,
-        categoryId: String(categoryId),
+        categoryId: categoryExists.id,
       },
       include: {
         category: true,
