@@ -12,24 +12,16 @@ import {
   ArrowLeft,
   CheckCircle2,
 } from 'lucide-react';
-import { useAuth, AUTH_TOKEN_KEY } from '../context/AuthContext';
-import type { CategoryId, LocationId } from '../types/filters';
+import { useAuth } from '../context/AuthContext';
+import { apiBaseUrl, type ProductCategory } from '../api/products';
+import type { LocationId } from '../types/filters';
 
-type ListingCategory = Exclude<CategoryId, 'all'>;
 type ListingLocation = Exclude<LocationId, 'all'>;
 
 interface SelectOption<T extends string> {
   value: T;
   label: string;
 }
-
-const CATEGORIES: readonly SelectOption<ListingCategory>[] = [
-  { value: 'books', label: 'Навчальні матеріали та книги' },
-  { value: 'electronics', label: 'Електроніка та гаджети' },
-  { value: 'dorm', label: 'Для гуртожитку та побуту' },
-  { value: 'clothes', label: 'Одяг та аксесуари' },
-  { value: 'sport', label: 'Спорт та відпочинок' },
-];
 
 const LOCATIONS: readonly SelectOption<ListingLocation>[] = [
   { value: 'guk', label: 'Головний навчальний корпус (ГУК)' },
@@ -63,7 +55,7 @@ const MAX_PHOTOS = 3;
 const MAX_FILE_SIZE_MB = 5;
 
 export default function CreateListingPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, token } = useAuth();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const validationSummaryRef = useRef<HTMLDivElement | null>(null);
@@ -71,7 +63,10 @@ export default function CreateListingPage() {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<ListingCategory | ''>('');
+  const [category, setCategory] = useState('');
+  const [categories, setCategories] = useState<ProductCategory[] | null>(null);
+  const [categoryError, setCategoryError] = useState(false);
+  const [categoryAttempt, setCategoryAttempt] = useState(0);
   const [location, setLocation] = useState<ListingLocation | ''>('');
   const [price, setPrice] = useState('');
   const [isFree, setIsFree] = useState(false);
@@ -80,6 +75,26 @@ export default function CreateListingPage() {
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const controller = new AbortController();
+    async function loadCategories() {
+      try {
+        const response = await fetch(`${apiBaseUrl}/categories`, { signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const { data } = await response.json();
+        if (!Array.isArray(data) || !data.every(item =>
+          typeof item?.id === 'string' && typeof item.name === 'string'
+        )) throw new Error();
+        if (!controller.signal.aborted) setCategories(data);
+      } catch {
+        if (!controller.signal.aborted) setCategoryError(true);
+      }
+    }
+    void loadCategories();
+    return () => controller.abort();
+  }, [isAuthenticated, categoryAttempt]);
 
   useEffect(() => {
     return () => {
@@ -219,7 +234,6 @@ export default function CreateListingPage() {
     setIsSubmitting(true);
 
     try {
-      const token = localStorage.getItem(AUTH_TOKEN_KEY);
       if (!token) throw new Error('Сесія завершилася. Увійдіть знову.');
       if (!category) throw new Error('Вкажіть категорію.');
 
@@ -229,7 +243,11 @@ export default function CreateListingPage() {
         imageForm.append('image', photo.file);
         let uploadResponse: Response;
         try {
-          uploadResponse = await fetch('/api/upload', { method: 'POST', body: imageForm });
+          uploadResponse = await fetch(`${apiBaseUrl}/upload`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+            body: imageForm,
+          });
         } catch {
           throw new Error('Не вдалося завантажити фото. Перевірте підключення до сервера.');
         }
@@ -243,7 +261,7 @@ export default function CreateListingPage() {
 
       let response: Response;
       try {
-        response = await fetch('/api/products', {
+        response = await fetch(`${apiBaseUrl}/products`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -434,9 +452,10 @@ export default function CreateListingPage() {
               </label>
               <select
                 id="listing-category"
+                disabled={!categories?.length}
                 value={category}
                 onChange={(e) => {
-                  setCategory(e.target.value as ListingCategory | '');
+                  setCategory(e.target.value);
                   if (errors.category) {
                     setErrors((prev) => ({ ...prev, category: undefined }));
                   }
@@ -447,13 +466,23 @@ export default function CreateListingPage() {
                     : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
                 }`}
               >
-                <option value="">Оберіть категорію...</option>
-                {CATEGORIES.map((cat) => (
-                  <option key={cat.value} value={cat.value}>
-                    {cat.label}
+                <option value="">{categoryError ? 'Категорії недоступні' : categories === null
+                  ? 'Завантаження категорій…' : categories.length ? 'Оберіть категорію…' : 'Категорій поки немає'}</option>
+                {categories?.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
                   </option>
                 ))}
               </select>
+              {categoryError && (
+                <div role="alert" className="mt-1 text-sm text-red-600">
+                  Не вдалося завантажити категорії.{' '}
+                  <button type="button" className="underline" onClick={() => {
+                    setCategoryError(false);
+                    setCategoryAttempt(value => value + 1);
+                  }}>Спробувати ще раз</button>
+                </div>
+              )}
               {errors.category && (
                 <p className="mt-1 text-xs text-red-600">{errors.category}</p>
               )}
@@ -598,7 +627,7 @@ export default function CreateListingPage() {
           </Link>
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || !categories?.length}
             className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-center text-sm font-semibold text-white shadow-xs transition-all hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-blue-600 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-60 sm:w-auto sm:px-6"
           >
             <CheckCircle2 className="h-4 w-4" />
