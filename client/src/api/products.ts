@@ -41,7 +41,7 @@ export interface CatalogOptions {
   locations: FilterOption[]
 }
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
+export const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 
 export function createProductsQuery(query: ProductsQuery): string {
   const params = new URLSearchParams()
