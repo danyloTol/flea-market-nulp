@@ -25,6 +25,20 @@ const dateFormatter = new Intl.DateTimeFormat('uk-UA', {
   day: 'numeric', month: 'short', year: 'numeric',
 })
 
+function CatalogImage({ url, title }: { url?: string | null; title: string }) {
+  const [failed, setFailed] = useState(false)
+  if (!url || failed) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-slate-100 px-3 text-center text-slate-500">
+        <ImageOff aria-hidden="true" className="size-8" />
+        <span className="text-xs">Фото відсутнє</span>
+      </div>
+    )
+  }
+  return <img src={url} alt={title} loading="lazy" onError={() => setFailed(true)}
+    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+}
+
 const HomePage: FC = () => {
   const [searchParams, setSearchParams] = useSearchParams()
   const filters: FilterState = {
@@ -128,8 +142,8 @@ const HomePage: FC = () => {
   const pagination = response?.pagination
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-col lg:flex-row lg:items-start lg:gap-8">
+    <div className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <div className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         {/* Бічна панель фільтрації */}
         <FilterSidebar
           filters={filters}
@@ -152,7 +166,7 @@ const HomePage: FC = () => {
           </div>
 
           {hasError ? (
-            <div role="alert" className="rounded-2xl border border-gray-200 bg-white p-12 text-center shadow-xs">
+            <div role="alert" className="rounded-2xl border border-gray-200 bg-white px-4 py-10 sm:p-12 text-center shadow-xs">
               <p className="text-base font-medium text-gray-900">Не вдалося завантажити каталог</p>
               <p className="mt-1 text-sm text-gray-500">Перевір з’єднання та спробуй ще раз.</p>
               <button
@@ -164,12 +178,12 @@ const HomePage: FC = () => {
               </button>
             </div>
           ) : isLoading ? (
-            <div role="status" className="flex items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white p-12 text-sm text-gray-500 shadow-xs">
+            <div role="status" className="flex items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-10 sm:p-12 text-sm text-gray-500 shadow-xs">
               <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin motion-reduce:animate-none" />
               Завантаження оголошень…
             </div>
           ) : products.length === 0 ? (
-            <div role="status" className="rounded-2xl border border-gray-200 bg-white p-12 text-center shadow-xs">
+            <div role="status" className="rounded-2xl border border-gray-200 bg-white px-4 py-10 sm:p-12 text-center shadow-xs">
               <p className="text-base font-medium text-gray-900">
                 Нічого не знайдено за цим пошуком та фільтрами
               </p>
@@ -178,7 +192,7 @@ const HomePage: FC = () => {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {products.map((product) => {
                 const isFav = favorites.includes(product.id)
                 const publishedAt = new Date(product.createdAt)
@@ -187,23 +201,11 @@ const HomePage: FC = () => {
                 return (
                   <article
                     key={product.id}
-                    className="group overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs transition-all hover:border-gray-300 hover:shadow-md"
+                    className="group min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs transition-all hover:border-gray-300 hover:shadow-md"
                   >
                     <div className="relative aspect-4/3 overflow-hidden bg-gray-100">
                       <Link to={`/product/${product.id}`}>
-                        {product.images[0] ? (
-                          <img
-                            src={product.images[0]}
-                            alt={product.title}
-                            loading="lazy"
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                          />
-                        ) : (
-                          <span className="flex h-full flex-col items-center justify-center gap-2 text-sm text-gray-500">
-                            <ImageOff aria-hidden="true" className="h-8 w-8" />
-                            Фото відсутнє
-                          </span>
-                        )}
+                        <CatalogImage url={product.images[0]} title={product.title} />
                       </Link>
 
                       <button
@@ -233,7 +235,7 @@ const HomePage: FC = () => {
                       </span>
 
                       <Link to={`/product/${product.id}`}>
-                        <h2 className="mt-1 line-clamp-1 text-base font-semibold text-gray-900 transition-colors group-hover:text-blue-600">
+                        <h2 className="mt-1 line-clamp-2 min-w-0 break-words [overflow-wrap:anywhere] text-base font-semibold text-gray-900 transition-colors group-hover:text-blue-600">
                           {product.title}
                         </h2>
                       </Link>
@@ -244,10 +246,10 @@ const HomePage: FC = () => {
                           : `${product.price} ₴`}
                       </p>
 
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-500">
+                      <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-500">
                         <span className="inline-flex min-w-0 items-center gap-1" title={product.location}>
                           <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                          <span className="truncate">{product.location}</span>
+                          <span className="min-w-0 [overflow-wrap:anywhere]">{product.location}</span>
                         </span>
                         {hasValidDate && (
                           <time dateTime={product.createdAt} className="shrink-0">{dateFormatter.format(publishedAt)}</time>
