@@ -36,9 +36,9 @@ export default function ProductCard({ product }: ProductCardProps) {
 
   return (
     <article
-      className="@container relative flex aspect-[262/350] w-full min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-shadow duration-200 hover:shadow-lg motion-reduce:transition-none"
+      className="@container relative flex aspect-[262/350] w-full min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-shadow duration-200 hover:shadow-lg motion-reduce:transition-none dark:border-slate-800 dark:bg-slate-900"
     >
-      <div className="relative aspect-[262/196] w-full shrink-0 overflow-hidden bg-gray-100">
+      <div className="relative aspect-[262/196] w-full shrink-0 overflow-hidden bg-gray-100 dark:bg-slate-800">
         {imageUrl && imageUrl !== failedImageUrl ? (
           <img
             src={imageUrl}
@@ -49,7 +49,7 @@ export default function ProductCard({ product }: ProductCardProps) {
             className="h-full w-full object-cover"
           />
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-[3cqw] text-gray-500">
+          <div className="flex h-full flex-col items-center justify-center gap-[3cqw] text-gray-500 dark:text-slate-400">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -73,7 +73,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           aria-label={isFavorite ? 'Видалити з обраного' : 'Додати до обраного'}
           aria-pressed={isFavorite}
           onClick={() => setFavoriteProductId(isFavorite ? null : product.id)}
-          className="absolute top-[4.58cqw] right-[4.58cqw] z-10 flex size-[12.21cqw] cursor-pointer items-center justify-center rounded-full bg-white text-gray-700 shadow-sm transition-colors hover:text-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          className="absolute top-[4.58cqw] right-[4.58cqw] z-10 flex size-[12.21cqw] cursor-pointer items-center justify-center rounded-full bg-white text-gray-700 shadow-sm transition-colors hover:text-red-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-slate-900/90 dark:text-slate-200"
         >
           <Heart
             aria-hidden="true"
@@ -83,11 +83,11 @@ export default function ProductCard({ product }: ProductCardProps) {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col p-[5.34cqw]">
-        <p className="truncate text-[4.58cqw] leading-tight text-gray-500">
+        <p className="truncate text-[4.58cqw] leading-tight text-gray-500 dark:text-slate-400">
           {product.category}
         </p>
 
-        <h3 className="mt-[3.05cqw] truncate text-[5.34cqw] leading-tight font-semibold text-black">
+        <h3 className="mt-[3.05cqw] truncate text-[5.34cqw] leading-tight font-semibold text-black dark:text-slate-100">
           <a
             href={`/product/${encodeURIComponent(String(product.id))}`}
             className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-blue-600"
@@ -96,13 +96,13 @@ export default function ProductCard({ product }: ProductCardProps) {
           </a>
         </h3>
 
-        <p className="mt-[4.58cqw] truncate text-[7.63cqw] leading-tight font-bold text-black">
+        <p className="mt-[4.58cqw] truncate text-[7.63cqw] leading-tight font-bold text-black dark:text-slate-100">
           {product.price === 0
             ? 'Безкоштовно'
             : priceFormatter.format(product.price)}
         </p>
 
-        <div className="mt-auto flex items-center justify-between gap-[3.05cqw] pt-[3.05cqw] text-[4.2cqw] leading-tight text-gray-500">
+        <div className="mt-auto flex items-center justify-between gap-[3.05cqw] pt-[3.05cqw] text-[4.2cqw] leading-tight text-gray-500 dark:text-slate-400">
           <p className="flex min-w-0 items-center gap-[1.53cqw]">
             <MapPin aria-hidden="true" className="size-[5.34cqw] shrink-0" />
             <span className="truncate">{product.location}</span>

@@ -110,19 +110,19 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
         <button
           type="button"
           onClick={() => setIsMobileOpen((prev) => !prev)}
-          className="w-full flex items-center justify-between px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-800 shadow-xs hover:bg-slate-50 transition-colors"
+          className="w-full flex items-center justify-between px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-800 shadow-xs hover:bg-slate-50 transition-colors dark:bg-slate-900 dark:border-slate-800 dark:text-slate-100 dark:hover:bg-slate-800"
         >
           <span className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-blue-600" />
+            <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             Фільтри товарів
             {hasActiveFilters && (
-              <span className="inline-block w-2 h-2 rounded-full bg-blue-600" />
+              <span className="inline-block w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-400" />
             )}
           </span>
           {isMobileOpen ? (
-            <X className="w-4 h-4 text-slate-500" />
+            <X className="w-4 h-4 text-slate-500 dark:text-slate-400" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-slate-500" />
+            <ChevronDown className="w-4 h-4 text-slate-500 dark:text-slate-400" />
           )}
         </button>
       </div>
@@ -131,16 +131,16 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
       <div
         className={`${
           isMobileOpen ? 'block' : 'hidden'
-        } lg:block bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-6`}
+        } lg:block bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-6 dark:bg-slate-900 dark:border-slate-800`}
       >
         {/* Заголовок панелі */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2 text-slate-900 font-semibold">
-            <SlidersHorizontal className="w-4 h-4 text-blue-600" />
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-2 text-slate-900 font-semibold dark:text-slate-100">
+            <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             <h2>Фільтри</h2>
           </div>
           {hasActiveFilters && (
-            <span className="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
+            <span className="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full dark:text-blue-300 dark:bg-blue-950/70">
               Активні
             </span>
           )}
@@ -148,8 +148,8 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
         {/* 1. Категорії (радіокнопки) */}
         <div className="space-y-3">
-          <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-            <Tag className="w-4 h-4 text-slate-400" />
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-200">
+            <Tag className="w-4 h-4 text-slate-400 dark:text-slate-500" />
             <span>Категорія</span>
           </div>
 
@@ -161,8 +161,8 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                   key={category.id}
                   className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg cursor-pointer text-sm transition-colors ${
                     isSelected
-                      ? 'bg-blue-50 text-blue-700 font-medium'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      ? 'bg-blue-50 text-blue-700 font-medium dark:bg-blue-950/60 dark:text-blue-300'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100'
                   }`}
                 >
                   <input
@@ -171,7 +171,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                     value={category.id}
                     checked={isSelected}
                     onChange={() => handleCategoryChange(category.id)}
-                    className="w-4 h-4 text-blue-600 border-slate-300 focus:ring-blue-500 accent-blue-600 cursor-pointer"
+                    className="w-4 h-4 text-blue-600 border-slate-300 focus:ring-blue-500 accent-blue-600 cursor-pointer dark:border-slate-600"
                   />
                   <span>{category.label}</span>
                 </label>
@@ -180,15 +180,15 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           </div>
         </div>
 
-        <hr className="border-slate-100" />
+        <hr className="border-slate-100 dark:border-slate-800" />
 
         {/* 2. Випадаючий список корпусу / гуртожитку */}
         <div className="space-y-2.5">
           <label
             htmlFor="location-select"
-            className="flex items-center gap-1.5 text-sm font-semibold text-slate-800"
+            className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-200"
           >
-            <MapPin className="w-4 h-4 text-slate-400" />
+            <MapPin className="w-4 h-4 text-slate-400 dark:text-slate-500" />
             <span>Корпус або гуртожиток</span>
           </label>
 
@@ -197,7 +197,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               id="location-select"
               value={currentFilters.location}
               onChange={handleLocationChange}
-              className="w-full appearance-none bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-xl pl-3 pr-9 py-2.5 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer"
+              className="w-full appearance-none bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-xl pl-3 pr-9 py-2.5 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:focus:bg-slate-800"
             >
               {locations.map((loc) => (
                 <option key={loc.id} value={loc.id}>
@@ -205,16 +205,16 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+            <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 dark:text-slate-500" />
           </div>
         </div>
 
-        <hr className="border-slate-100" />
+        <hr className="border-slate-100 dark:border-slate-800" />
 
         {/* 3. Діапазон цін + чекбокс «Тільки безкоштовні» */}
         <div className="space-y-3">
-          <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
-            <Banknote className="w-4 h-4 text-slate-400" />
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-200">
+            <Banknote className="w-4 h-4 text-slate-400 dark:text-slate-500" />
             <span>Ціна (грн)</span>
           </div>
 
@@ -231,7 +231,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                 disabled={currentFilters.onlyFree}
                 value={currentFilters.priceFrom}
                 onChange={(e) => handlePriceChange('priceFrom', e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 text-slate-800 placeholder:text-slate-400 text-sm rounded-xl px-3 py-2 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                className="w-full bg-slate-50 border border-slate-200 text-slate-800 placeholder:text-slate-400 text-sm rounded-xl px-3 py-2 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
               />
             </div>
 
@@ -247,7 +247,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
                 disabled={currentFilters.onlyFree}
                 value={currentFilters.priceTo}
                 onChange={(e) => handlePriceChange('priceTo', e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 text-slate-800 placeholder:text-slate-400 text-sm rounded-xl px-3 py-2 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                className="w-full bg-slate-50 border border-slate-200 text-slate-800 placeholder:text-slate-400 text-sm rounded-xl px-3 py-2 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-all dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
               />
             </div>
           </div>
@@ -257,9 +257,9 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               type="checkbox"
               checked={currentFilters.onlyFree}
               onChange={handleOnlyFreeChange}
-              className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
+              className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer dark:border-slate-600"
             />
-            <span className="text-sm text-slate-700 group-hover:text-slate-900 transition-colors">
+            <span className="text-sm text-slate-700 group-hover:text-slate-900 transition-colors dark:text-slate-300 dark:group-hover:text-slate-100">
               Тільки безкоштовні
             </span>
           </label>
@@ -271,7 +271,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
             type="button"
             onClick={handleReset}
             disabled={!hasActiveFilters}
-            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 hover:text-slate-900 active:scale-[0.99] disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 hover:text-slate-900 active:scale-[0.99] disabled:opacity-40 disabled:pointer-events-none transition-all cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-slate-100"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Скинути фільтри</span>
