@@ -148,8 +148,8 @@ const HomePage: FC = () => {
         <FilterSidebar
           filters={filters}
           onChange={changeFilters}
-          categories={options?.categories ?? [{ id: 'all', label: 'Усі категорії' }]}
-          locations={options?.locations ?? [{ id: 'all', label: 'Будь-який корпус або гуртожиток' }]}
+          categories={options?.categories}
+          locations={options?.locations}
         />
 
         {/* Сітка товарів */}

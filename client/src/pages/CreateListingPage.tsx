@@ -1,3 +1,4 @@
+import { LOCATIONS } from '../types/filters';
 import React, { useState, useEffect, useRef } from 'react';
 import { Navigate, useNavigate, Link } from 'react-router-dom';
 import {
@@ -17,24 +18,6 @@ import { apiBaseUrl, type ProductCategory } from '../api/products';
 import type { LocationId } from '../types/filters';
 
 type ListingLocation = Exclude<LocationId, 'all'>;
-
-interface SelectOption<T extends string> {
-  value: T;
-  label: string;
-}
-
-const LOCATIONS: readonly SelectOption<ListingLocation>[] = [
-  { value: 'guk', label: 'Головний навчальний корпус (ГУК)' },
-  { value: 'corpus-1', label: '1-й навчальний корпус' },
-  { value: 'corpus-4', label: '4-й навчальний корпус' },
-  { value: 'corpus-5', label: '5-й навчальний корпус' },
-  { value: 'corpus-19', label: '19-й навчальний корпус' },
-  { value: 'studmistechko', label: 'Студмістечко (загальне)' },
-  { value: 'dorm-1', label: 'Гуртожиток №1' },
-  { value: 'dorm-3', label: 'Гуртожиток №3' },
-  { value: 'dorm-8', label: 'Гуртожиток №8' },
-  { value: 'dorm-11', label: 'Гуртожиток №11' },
-];
 
 interface PhotoPreview {
   id: string;
@@ -578,7 +561,7 @@ export default function CreateListingPage() {
                   id="listing-price"
                   type="number"
                   min={0}
-                  step={1}
+                  step={0.01}
                   disabled={isFree}
                   placeholder={isFree ? '0' : 'Наприклад, 250'}
                   value={isFree ? '0' : price}
