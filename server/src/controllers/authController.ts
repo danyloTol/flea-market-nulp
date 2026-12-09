@@ -67,6 +67,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
         telegram: true,
         institute: true,
         createdAt: true,
+        role: true,
       },
     });
 
@@ -126,6 +127,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         name: user.name,
         telegram: user.telegram,
         institute: user.institute,
+        role: user.role,  
       },
     });
   } catch (error) {
@@ -151,6 +153,7 @@ export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
         telegram: true,
         institute: true,
         createdAt: true,
+        role: true,
       },
     });
 
