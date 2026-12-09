@@ -5,6 +5,7 @@ import productRoutes from './routes/productRoutes';
 import authRoutes from './routes/authRoutes';
 import categoryRoutes from './routes/categoryRoutes';
 import uploadRoutes from './routes/uploadRoutes';
+import moderationRoutes from './routes/moderationRoutes';
 
 dotenv.config();
 
@@ -21,6 +22,7 @@ app.use('/api/products', productRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/moderation', moderationRoutes);
 
 
 // Healthcheck

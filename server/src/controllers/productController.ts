@@ -8,9 +8,11 @@ function isPhotoUrl(value: unknown): boolean {
   return URL.canParse(value);
 }
 
-// 1. Отримання списку товарів (Публічний роут)
 export const getProducts = async (req: Request, res: Response): Promise<void> => {
-  return listProducts(req, res, { status: ProductStatus.ACTIVE });
+  return listProducts(req, res, {
+    status: ProductStatus.ACTIVE,
+    user: { bannedAt: null },
+  });
 };
 
 async function listProducts(req: Request, res: Response, where: Prisma.ProductWhereInput): Promise<void> {
@@ -95,7 +97,6 @@ async function listProducts(req: Request, res: Response, where: Prisma.ProductWh
   }
 }
 
-// Own listings include both ACTIVE and SOLD; ownership comes only from the JWT.
 export const getMyProducts = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!req.userId) {
@@ -131,7 +132,6 @@ export const getMyProducts = async (req: AuthRequest, res: Response): Promise<vo
   }
 };
 
-// 2. Отримання деталей товару за ID (Публічний роут)
 export const getProductById = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
@@ -141,8 +141,11 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
       return;
     }
 
-    const product = await prisma.product.findUnique({
-      where: { id },
+    const product = await prisma.product.findFirst({
+      where: {
+        id,
+        user: { bannedAt: null },
+      },
       include: {
         user: {
           select: {
@@ -172,7 +175,6 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
   }
 };
 
-// 3. Створення нового товару (Захищений роут: POST /api/products)
 export const createProduct = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const userId = req.userId;
@@ -183,7 +185,6 @@ export const createProduct = async (req: AuthRequest, res: Response): Promise<vo
 
     const { title, description, price = 0, images = [], location, categoryId } = req.body ?? {};
 
-    // Валідація обов'язкових полів
     if (typeof title !== 'string' || title.trim().length < 4 || title.trim().length > 80) {
       res.status(400).json({ message: 'Назва має містити від 4 до 80 символів' });
       return;
@@ -211,7 +212,6 @@ export const createProduct = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    // Перевірка існування категорії
     const categoryExists = await prisma.category.findUnique({
       where: { id: categoryId.trim() },
     });
@@ -250,7 +250,6 @@ export const createProduct = async (req: AuthRequest, res: Response): Promise<vo
   }
 };
 
-// 4. Оновлення статусу товару (Захищений роут: PATCH /api/products/:id/status)
 export const updateProductStatus = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const userId = req.userId;
@@ -267,7 +266,6 @@ export const updateProductStatus = async (req: AuthRequest, res: Response): Prom
       return;
     }
 
-    // Перевірка чи валідний статус
     if (!status || !Object.values(ProductStatus).includes(status)) {
       res.status(400).json({
         message: `Некоректний статус. Дозволені: ${Object.values(ProductStatus).join(', ')}`,
@@ -275,7 +273,6 @@ export const updateProductStatus = async (req: AuthRequest, res: Response): Prom
       return;
     }
 
-    // Перевірка існування товару та авторства
     const product = await prisma.product.findUnique({
       where: { id },
     });
@@ -305,7 +302,6 @@ export const updateProductStatus = async (req: AuthRequest, res: Response): Prom
   }
 };
 
-// 5. Видалення товару (Захищений роут: DELETE /api/products/:id)
 export const deleteProduct = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const userId = req.userId;
@@ -330,7 +326,6 @@ export const deleteProduct = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    // Перевірка прав (тільки автор може видалити)
     if (product.userId !== userId) {
       res.status(403).json({ message: 'Ви можете видаляти тільки свої оголошення' });
       return;
