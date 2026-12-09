@@ -302,15 +302,15 @@ export default function CreateListingPage() {
       <div className="mb-6">
         <Link
           to="/catalog"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 transition-colors hover:text-gray-900"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 transition-colors hover:text-gray-900 dark:text-slate-400 dark:hover:text-slate-100"
         >
           <ArrowLeft className="h-4 w-4" />
           Назад до каталогу
         </Link>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
+        <h1 className="mt-2 text-2xl font-bold tracking-tight text-gray-900 dark:text-slate-100 sm:text-3xl">
           Створити нове оголошення
         </h1>
-        <p className="mt-1 text-sm text-gray-500">
+        <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">
           Заповніть інформацію про річ, щоб студенти Львівської Політехніки могли її знайти
         </p>
       </div>
@@ -320,16 +320,16 @@ export default function CreateListingPage() {
           ref={submitErrorRef}
           tabIndex={-1}
           role="alert"
-          className="mb-6 flex min-w-0 items-start gap-2.5 break-words [overflow-wrap:anywhere] rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          className="mb-6 flex min-w-0 items-start gap-2.5 break-words [overflow-wrap:anywhere] rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300"
         >
-          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600 dark:text-red-400" />
           <span>{submitError}</span>
         </div>
       )}
 
       {Object.keys(errors).length > 0 && (
         <div ref={validationSummaryRef} tabIndex={-1} role="alert"
-          className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-red-500">
+          className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-red-500 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
           <p className="font-semibold">Перевірте поля форми:</p>
           <ul className="mt-2 list-inside list-disc space-y-1 break-words [overflow-wrap:anywhere]">
             {Object.values(errors).filter(Boolean).map((error) => <li key={error}>{error}</li>)}
@@ -337,17 +337,17 @@ export default function CreateListingPage() {
         </div>
       )}
       <form onSubmit={handleSubmit} noValidate className="min-w-0 space-y-6">
-        <section className="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
+        <section className="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-6">
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-gray-900">
+              <h2 className="text-base font-semibold text-gray-900 dark:text-slate-100">
                 Фотографії товару
               </h2>
-              <p className="mt-0.5 text-xs text-gray-500">
+              <p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">
                 Додайте до {MAX_PHOTOS} фотографій (JPG, PNG або WebP, до {MAX_FILE_SIZE_MB} МБ кожна). Перше фото буде обкладинкою.
               </p>
             </div>
-            <span className="rounded-lg bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700">
+            <span className="rounded-lg bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700 dark:bg-slate-800 dark:text-slate-300">
               {photos.length} / {MAX_PHOTOS}
             </span>
           </div>
@@ -365,7 +365,7 @@ export default function CreateListingPage() {
             {photos.map((photo, index) => (
               <div
                 key={photo.id}
-                className="group relative aspect-4/3 overflow-hidden rounded-xl border border-gray-200 bg-gray-100"
+                className="group relative aspect-4/3 overflow-hidden rounded-xl border border-gray-200 bg-gray-100 dark:border-slate-700 dark:bg-slate-800"
               >
                 <img
                   src={photo.previewUrl}
@@ -392,7 +392,7 @@ export default function CreateListingPage() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex aspect-4/3 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-4 text-center text-gray-500 transition-colors hover:border-blue-500 hover:bg-blue-50/40 hover:text-blue-600"
+                className="flex aspect-4/3 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-4 text-center text-gray-500 transition-colors hover:border-blue-500 hover:bg-blue-50/40 hover:text-blue-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:border-blue-400 dark:hover:bg-slate-800 dark:hover:text-blue-400"
               >
                 <ImagePlus className="h-7 w-7" />
                 <span className="text-xs font-medium">Додати фото</span>
@@ -401,12 +401,12 @@ export default function CreateListingPage() {
           </div>
 
           {errors.photos && (
-            <p className="mt-2.5 text-xs text-red-600">{errors.photos}</p>
+            <p className="mt-2.5 text-xs text-red-600 dark:text-red-400">{errors.photos}</p>
           )}
         </section>
 
-        <section className="min-w-0 space-y-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs sm:p-6">
-          <h2 className="text-base font-semibold text-gray-900">
+        <section className="min-w-0 space-y-5 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-slate-100">
             Основна інформація
           </h2>
 
@@ -414,11 +414,11 @@ export default function CreateListingPage() {
             <div className="mb-1.5 flex items-center justify-between">
               <label
                 htmlFor="listing-title"
-                className="text-sm font-medium text-gray-700"
+                className="text-sm font-medium text-gray-700 dark:text-slate-300"
               >
                 Назва оголошення <span className="text-red-500">*</span>
               </label>
-              <span className="text-xs text-gray-400">{title.length}/80</span>
+              <span className="text-xs text-gray-400 dark:text-slate-500">{title.length}/80</span>
             </div>
             <input
               id="listing-title"
@@ -430,14 +430,14 @@ export default function CreateListingPage() {
                 setTitle(e.target.value);
                 if (errors.title) setErrors((prev) => ({ ...prev, title: undefined }));
               }}
-              className={`w-full rounded-xl border bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:bg-white focus:outline-none focus:ring-2 ${
+              className={`w-full rounded-xl border bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:bg-white focus:outline-none focus:ring-2 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800 ${
                 errors.title
                   ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                  : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                  : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20 dark:border-slate-700'
               }`}
             />
             {errors.title && (
-              <p className="mt-1 text-xs text-red-600">{errors.title}</p>
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.title}</p>
             )}
           </div>
 
@@ -445,9 +445,9 @@ export default function CreateListingPage() {
             <div>
               <label
                 htmlFor="listing-category"
-                className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700"
+                className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-slate-300"
               >
-                <Tag className="h-4 w-4 text-gray-400" />
+                <Tag className="h-4 w-4 text-gray-400 dark:text-slate-500" />
                 Категорія <span className="text-red-500">*</span>
               </label>
               <select
@@ -460,10 +460,10 @@ export default function CreateListingPage() {
                     setErrors((prev) => ({ ...prev, category: undefined }));
                   }
                 }}
-                className={`w-full rounded-xl border bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 ${
+                className={`w-full rounded-xl border bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800 ${
                   errors.category
                     ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                    : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                    : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20 dark:border-slate-700'
                 }`}
               >
                 <option value="">{categoryError ? 'Категорії недоступні' : categories === null
@@ -475,7 +475,7 @@ export default function CreateListingPage() {
                 ))}
               </select>
               {categoryError && (
-                <div role="alert" className="mt-1 text-sm text-red-600">
+                <div role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">
                   Не вдалося завантажити категорії.{' '}
                   <button type="button" className="underline" onClick={() => {
                     setCategoryError(false);
@@ -484,16 +484,16 @@ export default function CreateListingPage() {
                 </div>
               )}
               {errors.category && (
-                <p className="mt-1 text-xs text-red-600">{errors.category}</p>
+                <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.category}</p>
               )}
             </div>
 
             <div>
               <label
                 htmlFor="listing-location"
-                className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700"
+                className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-slate-300"
               >
-                <MapPin className="h-4 w-4 text-gray-400" />
+                <MapPin className="h-4 w-4 text-gray-400 dark:text-slate-500" />
                 Корпус або гуртожиток НУ «ЛП» <span className="text-red-500">*</span>
               </label>
               <select
@@ -505,10 +505,10 @@ export default function CreateListingPage() {
                     setErrors((prev) => ({ ...prev, location: undefined }));
                   }
                 }}
-                className={`w-full rounded-xl border bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 ${
+                className={`w-full rounded-xl border bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800 ${
                   errors.location
                     ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                    : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                    : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20 dark:border-slate-700'
                 }`}
               >
                 <option value="">Оберіть локацію зустрічі...</option>
@@ -519,7 +519,7 @@ export default function CreateListingPage() {
                 ))}
               </select>
               {errors.location && (
-                <p className="mt-1 text-xs text-red-600">{errors.location}</p>
+                <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.location}</p>
               )}
             </div>
           </div>
@@ -528,12 +528,12 @@ export default function CreateListingPage() {
             <div className="mb-1.5 flex items-center justify-between">
               <label
                 htmlFor="listing-description"
-                className="flex items-center gap-1.5 text-sm font-medium text-gray-700"
+                className="flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-slate-300"
               >
-                <FileText className="h-4 w-4 text-gray-400" />
+                <FileText className="h-4 w-4 text-gray-400 dark:text-slate-500" />
                 Опис товару <span className="text-red-500">*</span>
               </label>
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-gray-400 dark:text-slate-500">
                 {description.length}/1000
               </span>
             </div>
@@ -549,28 +549,28 @@ export default function CreateListingPage() {
                   setErrors((prev) => ({ ...prev, description: undefined }));
                 }
               }}
-              className={`w-full rounded-xl border bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:bg-white focus:outline-none focus:ring-2 ${
+              className={`w-full rounded-xl border bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:bg-white focus:outline-none focus:ring-2 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800 ${
                 errors.description
                   ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                  : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20'
+                  : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20 dark:border-slate-700'
               }`}
             />
             {errors.description && (
-              <p className="mt-1 text-xs text-red-600">{errors.description}</p>
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.description}</p>
             )}
           </div>
         </section>
 
-        <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-xs">
-          <h2 className="text-base font-semibold text-gray-900">Вартість</h2>
+        <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-slate-100">Вартість</h2>
 
           <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
             <div className="min-w-0 flex-1">
               <label
                 htmlFor="listing-price"
-                className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700"
+                className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-slate-300"
               >
-                <Banknote className="h-4 w-4 text-gray-400" />
+                <Banknote className="h-4 w-4 text-gray-400 dark:text-slate-500" />
                 Ціна (грн) {!isFree && <span className="text-red-500">*</span>}
               </label>
               <div className="relative">
@@ -588,30 +588,30 @@ export default function CreateListingPage() {
                       setErrors((prev) => ({ ...prev, price: undefined }));
                     }
                   }}
-                  className={`w-full rounded-xl border pr-10 pl-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 ${
+                  className={`w-full rounded-xl border pr-10 pl-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition-all focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 dark:text-slate-100 dark:placeholder:text-slate-500 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-500 ${
                     errors.price
-                      ? 'border-red-400 bg-gray-50 focus:border-red-500 focus:ring-red-500/20'
-                      : 'border-gray-200 bg-gray-50 focus:border-blue-500 focus:bg-white focus:ring-blue-500/20'
+                      ? 'border-red-400 bg-gray-50 focus:border-red-500 focus:ring-red-500/20 dark:bg-slate-800'
+                      : 'border-gray-200 bg-gray-50 focus:border-blue-500 focus:bg-white focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:focus:bg-slate-800'
                   }`}
                 />
-                <span className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-sm font-medium text-gray-400">
+                <span className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-sm font-medium text-gray-400 dark:text-slate-500">
                   ₴
                 </span>
               </div>
               {errors.price && (
-                <p className="mt-1 text-xs text-red-600">{errors.price}</p>
+                <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.price}</p>
               )}
             </div>
 
             <div className="sm:pt-7">
-              <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-medium text-gray-800 transition-colors hover:bg-gray-100 select-none">
+              <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-medium text-gray-800 transition-colors hover:bg-gray-100 select-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
                 <input
                   type="checkbox"
                   checked={isFree}
                   onChange={(e) => handleToggleFree(e.target.checked)}
-                  className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                  className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500 dark:border-slate-600"
                 />
-                <Gift className="h-4 w-4 text-emerald-600" />
+                <Gift className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 <span>Віддам задарма</span>
               </label>
             </div>
@@ -621,7 +621,7 @@ export default function CreateListingPage() {
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Link
             to="/"
-            className="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50"
+            className="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             Скасувати
           </Link>

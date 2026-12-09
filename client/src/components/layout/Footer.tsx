@@ -26,7 +26,7 @@ const campusLinks: readonly CampusLink[] = [
 ]
 
 const linkClasses =
-  'inline-flex min-h-8 items-center rounded-md text-sm leading-6 text-slate-600 transition-colors hover:text-[#244393] hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244393]'
+  'inline-flex min-h-8 items-center rounded-md text-sm leading-6 text-slate-600 transition-colors hover:text-[#244393] hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244393] dark:text-slate-400 dark:hover:text-blue-400 dark:focus-visible:outline-blue-400'
 
 export default function Footer() {
   const year = new Date().getFullYear()
@@ -34,7 +34,7 @@ export default function Footer() {
   return (
     <footer
       aria-label="Підвал сайту"
-      className="mt-auto w-full shrink-0 border-t border-slate-200 bg-white text-slate-800"
+      className="mt-auto w-full shrink-0 border-t border-slate-200 bg-white text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
     >
       <div className="mx-auto w-full max-w-7xl px-4 pb-7 pt-10 sm:px-6 sm:pt-12 lg:px-8">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.25fr_1fr_1.25fr] lg:gap-12">
@@ -42,23 +42,23 @@ export default function Footer() {
             <Link
               to="/"
               aria-label="FleaMarket NULP — на головну"
-              className="inline-flex items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393]"
+              className="inline-flex items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393] dark:focus-visible:outline-blue-400"
             >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#244393] text-white">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#244393] text-white dark:bg-blue-600">
                 <GraduationCap aria-hidden="true" className="size-6" strokeWidth={1.8} />
               </span>
-              <span className="text-lg font-bold tracking-tight text-slate-900">
-                FleaMarket <span className="text-[#244393]">NULP</span>
+              <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                FleaMarket <span className="text-[#244393] dark:text-blue-400">NULP</span>
               </span>
             </Link>
-            <p className="text-sm leading-6 text-slate-600">
+            <p className="text-sm leading-6 text-slate-600 dark:text-slate-400">
               Маленькі знахідки. Велика студентська спільнота.
               Купуй, продавай та обмінюй речі серед студентів Політехніки.
             </p>
           </div>
 
           <nav aria-label="Корисні посилання">
-            <h2 className="mb-3 text-sm font-semibold text-slate-900">
+            <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
               Корисні посилання
             </h2>
             <ul className="space-y-1.5">
@@ -73,8 +73,8 @@ export default function Footer() {
           </nav>
 
           <nav aria-label="Популярні корпуси та локації">
-            <h2 className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-slate-900">
-              <MapPin aria-hidden="true" className="size-4 text-[#244393]" />
+            <h2 className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <MapPin aria-hidden="true" className="size-4 text-[#244393] dark:text-blue-400" />
               Популярні корпуси
             </h2>
             <ul className="space-y-1.5">
@@ -92,13 +92,13 @@ export default function Footer() {
           </nav>
         </div>
 
-        <div className="mt-10 border-t border-slate-200 pt-6 sm:mt-12">
-          <p className="max-w-4xl text-xs leading-5 text-slate-500">
+        <div className="mt-10 border-t border-slate-200 pt-6 dark:border-slate-800 sm:mt-12">
+          <p className="max-w-4xl text-xs leading-5 text-slate-500 dark:text-slate-400">
             FleaMarket NULP — неофіційний студентський сервіс. Цей сайт не є
             офіційним ресурсом Національного університету «Львівська політехніка»
             та не представляє університет.
           </p>
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
             © {year} FleaMarket NULP. Створено студентами для студентів.
           </p>
         </div>

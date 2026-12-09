@@ -209,24 +209,24 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 dark:bg-slate-950">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <Link
           to="/"
-          className="flex items-center justify-center gap-2.5 text-slate-900 hover:opacity-90 transition-opacity"
+          className="flex items-center justify-center gap-2.5 text-slate-900 hover:opacity-90 transition-opacity dark:text-slate-100"
         >
           <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-xs">
             <GraduationCap className="w-6 h-6" />
           </div>
           <span className="text-xl font-bold tracking-tight">
-            FleaMarket <span className="text-blue-600">NULP</span>
+            FleaMarket <span className="text-blue-600 dark:text-blue-400">NULP</span>
           </span>
         </Link>
 
-        <h1 className="mt-6 text-center text-2xl font-bold text-slate-900">
+        <h1 className="mt-6 text-center text-2xl font-bold text-slate-900 dark:text-slate-100">
           {mode === 'login' ? 'З поверненням!' : 'Створити акаунт'}
         </h1>
-        <p className="mt-1.5 text-center text-sm text-slate-500">
+        <p className="mt-1.5 text-center text-sm text-slate-500 dark:text-slate-400">
           {mode === 'login'
             ? 'Увійдіть, щоб купувати та продавати речі серед студентів Політехніки'
             : 'Приєднуйтесь до студентської барахолки Львівської Політехніки'}
@@ -234,10 +234,10 @@ export default function AuthPage() {
       </div>
 
       <div className="mt-7 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-7 px-6 shadow-xs border border-slate-200 rounded-2xl sm:px-8">
+        <div className="bg-white py-7 px-6 shadow-xs border border-slate-200 rounded-2xl sm:px-8 dark:bg-slate-900 dark:border-slate-800">
           {/* Перемикач Вхід / Реєстрація */}
           <div
-            className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl mb-6"
+            className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl mb-6 dark:bg-slate-800"
             role="tablist"
             aria-label="Режим авторизації"
           >
@@ -248,8 +248,8 @@ export default function AuthPage() {
               onClick={() => switchMode('login')}
               className={`py-2 text-sm font-medium rounded-lg transition-all cursor-pointer ${
                 mode === 'login'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               Вхід
@@ -261,8 +261,8 @@ export default function AuthPage() {
               onClick={() => switchMode('register')}
               className={`py-2 text-sm font-medium rounded-lg transition-all cursor-pointer ${
                 mode === 'register'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               Реєстрація
@@ -273,9 +273,9 @@ export default function AuthPage() {
           {serverError && (
             <div
               role="alert"
-              className="mb-5 flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm"
+              className="mb-5 flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300"
             >
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
               <span>{serverError}</span>
             </div>
           )}
@@ -286,12 +286,12 @@ export default function AuthPage() {
               <div>
                 <label
                   htmlFor="auth-name"
-                  className="block text-sm font-medium text-slate-700 mb-1.5"
+                  className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300"
                 >
                   Ім&apos;я та прізвище
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none dark:text-slate-500" />
                   <input
                     id="auth-name"
                     type="text"
@@ -302,15 +302,15 @@ export default function AuthPage() {
                       setName(e.target.value);
                       if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
                     }}
-                    className={`w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50 border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 transition-all ${
+                    className={`w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50 border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 transition-all dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800 ${
                       errors.name
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                        : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/20'
+                        : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/20 dark:border-slate-700'
                     }`}
                   />
                 </div>
                 {errors.name && (
-                  <p className="mt-1 text-xs text-red-600">{errors.name}</p>
+                  <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.name}</p>
                 )}
               </div>
             )}
@@ -319,12 +319,12 @@ export default function AuthPage() {
             <div>
               <label
                 htmlFor="auth-email"
-                className="block text-sm font-medium text-slate-700 mb-1.5"
+                className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300"
               >
                 Електронна пошта
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none dark:text-slate-500" />
                 <input
                   id="auth-email"
                   type="email"
@@ -335,15 +335,15 @@ export default function AuthPage() {
                     setEmail(e.target.value);
                     if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
                   }}
-                  className={`w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50 border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 transition-all ${
+                  className={`w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50 border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 transition-all dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800 ${
                     errors.email
                       ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                      : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/20'
+                      : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/20 dark:border-slate-700'
                   }`}
                 />
               </div>
               {errors.email && (
-                <p className="mt-1 text-xs text-red-600">{errors.email}</p>
+                <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.email}</p>
               )}
             </div>
 
@@ -351,12 +351,12 @@ export default function AuthPage() {
             <div>
               <label
                 htmlFor="auth-password"
-                className="block text-sm font-medium text-slate-700 mb-1.5"
+                className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300"
               >
                 Пароль
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none dark:text-slate-500" />
                 <input
                   id="auth-password"
                   type={showPassword ? 'text' : 'password'}
@@ -369,17 +369,17 @@ export default function AuthPage() {
                       setErrors((prev) => ({ ...prev, password: undefined }));
                     }
                   }}
-                  className={`w-full pl-10 pr-10 py-2.5 text-sm bg-slate-50 border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 transition-all ${
+                  className={`w-full pl-10 pr-10 py-2.5 text-sm bg-slate-50 border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 transition-all dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800 ${
                     errors.password
                       ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                      : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/20'
+                      : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/20 dark:border-slate-700'
                   }`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Приховати пароль' : 'Показати пароль'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer dark:text-slate-500 dark:hover:text-slate-300"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" />
@@ -389,7 +389,7 @@ export default function AuthPage() {
                 </button>
               </div>
               {errors.password && (
-                <p className="mt-1 text-xs text-red-600">{errors.password}</p>
+                <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.password}</p>
               )}
             </div>
 
@@ -398,12 +398,12 @@ export default function AuthPage() {
               <div>
                 <label
                   htmlFor="auth-confirm-password"
-                  className="block text-sm font-medium text-slate-700 mb-1.5"
+                  className="block text-sm font-medium text-slate-700 mb-1.5 dark:text-slate-300"
                 >
                   Підтвердження пароля
                 </label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none dark:text-slate-500" />
                   <input
                     id="auth-confirm-password"
                     type={showPassword ? 'text' : 'password'}
@@ -419,15 +419,15 @@ export default function AuthPage() {
                         }));
                       }
                     }}
-                    className={`w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50 border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 transition-all ${
+                    className={`w-full pl-10 pr-3.5 py-2.5 text-sm bg-slate-50 border rounded-xl text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 transition-all dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800 ${
                       errors.confirmPassword
                         ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                        : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/20'
+                        : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/20 dark:border-slate-700'
                     }`}
                   />
                 </div>
                 {errors.confirmPassword && (
-                  <p className="mt-1 text-xs text-red-600">
+                  <p className="mt-1 text-xs text-red-600 dark:text-red-400">
                     {errors.confirmPassword}
                   </p>
                 )}
@@ -452,14 +452,14 @@ export default function AuthPage() {
           </form>
 
           {/* Нижнє посилання перемикання */}
-          <div className="mt-6 pt-5 border-t border-slate-100 text-center text-sm text-slate-600">
+          <div className="mt-6 pt-5 border-t border-slate-100 text-center text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
             {mode === 'login' ? (
               <>
                 Ще немає акаунту?{' '}
                 <button
                   type="button"
                   onClick={() => switchMode('register')}
-                  className="font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                  className="font-semibold text-blue-600 hover:text-blue-700 cursor-pointer dark:text-blue-400 dark:hover:text-blue-300"
                 >
                   Зареєструватися
                 </button>
@@ -470,7 +470,7 @@ export default function AuthPage() {
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
-                  className="font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                  className="font-semibold text-blue-600 hover:text-blue-700 cursor-pointer dark:text-blue-400 dark:hover:text-blue-300"
                 >
                   Увійти
                 </button>
