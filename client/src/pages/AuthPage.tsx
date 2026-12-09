@@ -26,9 +26,11 @@ interface AuthApiResponse {
   accessToken?: string;
   message?: string;
   user?: {
+    id?: string;
     name?: string;
     email?: string;
     avatarUrl?: string;
+    role?: 'USER' | 'MODERATOR';
   };
 }
 
@@ -143,6 +145,9 @@ export default function AuthPage() {
       let userName = '';
       let avatarUrl: string | undefined;
 
+      let userId: string | undefined;
+      let userRole: 'USER' | 'MODERATOR' | undefined;
+
       try {
         const response = await fetch(endpoint, {
           method: 'POST',
@@ -170,6 +175,10 @@ export default function AuthPage() {
             data.user?.name ||
             (mode === 'register' ? name.trim() : email.trim().split('@')[0]);
           avatarUrl = data.user?.avatarUrl;
+
+          userId = data.user?.id;
+          userRole = data.user?.role;
+
         } else {
           // Якщо бекенд ще не підключений і Vite повернув HTML або 404
           const fallback = handleFallbackAuth();
@@ -195,7 +204,12 @@ export default function AuthPage() {
         throw new Error('Сервер не повернув токен доступу');
       }
 
-      signIn(token, { name: userName, ...(avatarUrl ? { avatarUrl } : {}) });
+      signIn(token, {
+        ...(userId ? { id: userId } : {}),
+        name: userName,
+        ...(avatarUrl ? { avatarUrl } : {}),
+        ...(userRole ? { role: userRole } : {}),
+      });
       navigate(redirectAfterLogin, { replace: true });
     } catch (err) {
       const message =
