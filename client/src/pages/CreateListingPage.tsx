@@ -13,7 +13,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiBaseUrl, type ProductCategory } from '../api/products';
+import { apiBaseUrl, createProduct, uploadProductImage, type ProductCategory } from '../api/products';
 import type { LocationId } from '../types/filters';
 
 type ListingLocation = Exclude<LocationId, 'all'>;
@@ -58,6 +58,8 @@ export default function CreateListingPage() {
   const { isAuthenticated, token } = useAuth();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadedPhotoUrls = useRef(new Map<string, string>());
+  const submitting = useRef(false);
   const validationSummaryRef = useRef<HTMLDivElement | null>(null);
   const submitErrorRef = useRef<HTMLDivElement | null>(null);
 
@@ -118,6 +120,7 @@ export default function CreateListingPage() {
   };
 
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (submitting.current) return;
     const selectedFiles = Array.from(e.target.files ?? []);
     if (selectedFiles.length === 0) return;
 
@@ -172,6 +175,8 @@ export default function CreateListingPage() {
   };
 
   const handleRemovePhoto = (id: string) => {
+    if (submitting.current) return;
+    uploadedPhotoUrls.current.delete(id);
     setPhotos((prev) => {
       const target = prev.find((item) => item.id === id);
       if (target) {
@@ -229,70 +234,39 @@ export default function CreateListingPage() {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting.current) return;
     setSubmitError(null);
     if (!validateForm()) return;
+    submitting.current = true;
     setIsSubmitting(true);
 
     try {
       if (!token) throw new Error('Сесія завершилася. Увійдіть знову.');
-      if (!category) throw new Error('Вкажіть категорію.');
 
-      const uploadedImages: string[] = [];
+      const images: string[] = [];
       for (const photo of photos) {
-        const imageForm = new FormData();
-        imageForm.append('image', photo.file);
-        let uploadResponse: Response;
-        try {
-          uploadResponse = await fetch(`${apiBaseUrl}/upload`, {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${token}` },
-            body: imageForm,
-          });
-        } catch {
-          throw new Error('Не вдалося завантажити фото. Перевірте підключення до сервера.');
+        let url = uploadedPhotoUrls.current.get(photo.id);
+        if (!url) {
+          url = await uploadProductImage(photo.file, token);
+          uploadedPhotoUrls.current.set(photo.id, url);
         }
-        const uploadResult: unknown = await uploadResponse.json().catch(() => null);
-        if (!uploadResponse.ok || !uploadResult || typeof uploadResult !== 'object' ||
-            !('url' in uploadResult) || typeof uploadResult.url !== 'string') {
-          throw new Error('Помилка завантаження фотографії. Оголошення не опубліковано.');
-        }
-        uploadedImages.push(uploadResult.url);
+        images.push(url);
       }
 
-      let response: Response;
-      try {
-        response = await fetch(`${apiBaseUrl}/products`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: title.trim(),
-            description: description.trim(),
-            price: isFree ? 0 : Number(price),
-            categoryId: category,
-            location: LOCATIONS.find((item) => item.value === location)?.label ?? location,
-            images: uploadedImages,
-          }),
-        });
-      } catch {
-        throw new Error('Немає зв’язку з сервером. Оголошення не опубліковано.');
-      }
-
-      const result: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        const message = result && typeof result === 'object' && 'message' in result &&
-          typeof result.message === 'string' ? result.message : 'Не вдалося опублікувати оголошення.';
-        throw new Error(message);
-      }
-      const product = result && typeof result === 'object' && 'product' in result ? result.product : null;
-      const productId = product && typeof product === 'object' && 'id' in product ? product.id : null;
-      if (typeof productId !== 'string' && typeof productId !== 'number') {
-        throw new Error('Сервер не повернув ID створеного оголошення.');
-      }
-      navigate(`/product/${encodeURIComponent(String(productId))}`, { replace: true });
+      const productId = await createProduct({
+        title: title.trim(),
+        description: description.trim(),
+        price: isFree ? 0 : Number(price),
+        categoryId: category,
+        location: LOCATIONS.find((item) => item.value === location)?.label ?? location,
+        images,
+      }, token);
+      navigate(`/product/${encodeURIComponent(productId)}`, { replace: true });
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Сталася помилка публікації.');
       requestAnimationFrame(() => submitErrorRef.current?.focus());
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };
@@ -336,7 +310,7 @@ export default function CreateListingPage() {
           </ul>
         </div>
       )}
-      <form onSubmit={handleSubmit} noValidate className="min-w-0 space-y-6">
+      <form onSubmit={handleSubmit} aria-busy={isSubmitting} noValidate className="min-w-0 space-y-6">
         <section className="min-w-0 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-6">
           <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
             <div>

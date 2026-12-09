@@ -41,6 +41,15 @@ export interface CatalogOptions {
   locations: FilterOption[]
 }
 
+export interface CreateProductPayload {
+  title: string
+  description: string
+  price: number
+  location: string
+  categoryId: string
+  images: string[]
+}
+
 export const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 
 export function createProductsQuery(query: ProductsQuery): string {
@@ -92,4 +101,54 @@ export async function getCatalogOptions(signal?: AbortSignal): Promise<CatalogOp
         .map((location) => ({ id: location, label: location })),
     ],
   }
+}
+
+export async function uploadProductImage(file: File, token: string): Promise<string> {
+  const formData = new FormData()
+  formData.append('image', file)
+
+  const response = await fetch(`${apiBaseUrl}/upload`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData,
+  }).catch(() => {
+    throw new Error('Не вдалося завантажити фото. Перевірте з’єднання з сервером.')
+  })
+
+  const data: { url?: unknown; message?: unknown } | null = await response.json().catch(() => null)
+  if (!response.ok) {
+    throw new Error(typeof data?.message === 'string' ? data.message : 'Не вдалося завантажити фотографію.')
+  }
+  if (typeof data?.url !== 'string' || !data.url.trim()) {
+    throw new Error('Сервер не повернув посилання на завантажене фото.')
+  }
+
+  return data.url
+}
+
+export async function createProduct(payload: CreateProductPayload, token: string): Promise<string> {
+  const response = await fetch(`${apiBaseUrl}/products`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  }).catch(() => {
+    throw new Error('Немає зв’язку з сервером. Оголошення не опубліковано.')
+  })
+
+  const data: { product?: { id?: unknown }; message?: unknown } | null = await response.json().catch(() => null)
+  if (response.status !== 201) {
+    throw new Error(!response.ok && typeof data?.message === 'string'
+      ? data.message
+      : 'Не вдалося підтвердити створення оголошення.')
+  }
+
+  const id = data?.product?.id
+  if (typeof id !== 'string' || !id.trim()) {
+    throw new Error('Сервер не повернув ID створеного оголошення.')
+  }
+
+  return id
 }
