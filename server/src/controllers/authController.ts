@@ -115,6 +115,11 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
+    if (user.bannedAt) {
+      res.status(403).json({ message: 'Ваш акаунт заблоковано модератором' });
+      return;
+    }
+
     // Генерація JWT
     const token = generateToken(user.id, user.email);
 
