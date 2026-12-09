@@ -55,7 +55,7 @@ const MAX_PHOTOS = 3;
 const MAX_FILE_SIZE_MB = 5;
 
 export default function CreateListingPage() {
-  const { isAuthenticated, token } = useAuth();
+  const { isAuthenticated, isLoading, token } = useAuth();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const validationSummaryRef = useRef<HTMLDivElement | null>(null);
@@ -102,6 +102,10 @@ export default function CreateListingPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (isLoading) {
+    return <p role="status" className="px-4 py-16 text-center text-sm">Перевіряємо сесію…</p>;
+  }
 
   if (!isAuthenticated) {
     return <Navigate to="/login?next=%2Fcreate" replace />;

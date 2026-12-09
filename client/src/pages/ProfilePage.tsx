@@ -733,11 +733,14 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
 }
 
 export default function ProfilePage() {
-  const { token, logout, signIn } = useAuth()
+  const { token, isLoading, logout, signIn } = useAuth()
   const updateUser = useCallback((profile: CurrentProfile) => {
     if (!token) return
     try { signIn(token, { name: profile.name }) } catch { /* Profile data remains available if its cache cannot be saved. */ }
   }, [token, signIn])
+  if (isLoading) {
+    return <p role="status" className="px-4 py-16 text-center text-sm">Перевіряємо сесію…</p>
+  }
   return token
     ? <AuthenticatedProfile key={token} token={token} onUnauthorized={logout} onProfileLoaded={updateUser} />
     : <LoginRequired />

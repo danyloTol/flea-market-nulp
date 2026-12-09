@@ -11,6 +11,7 @@ import {
   GraduationCap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { apiBaseUrl } from '../api/products';
 
 type AuthMode = 'login' | 'register';
 
@@ -23,7 +24,6 @@ interface FormErrors {
 
 interface AuthApiResponse {
   token?: string;
-  accessToken?: string;
   message?: string;
   user?: {
     name?: string;
@@ -44,17 +44,17 @@ export default function AuthPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { signIn, isAuthenticated } = useAuth();
+  const { signIn, isAuthenticated, isLoading, restoreError } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   // FMN-41: дозволяємо повернення лише на відомий внутрішній маршрут.
   const redirectAfterLogin = searchParams.get('next') === '/create' ? '/create' : '/';
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (!isLoading && isAuthenticated) {
       navigate(redirectAfterLogin, { replace: true });
     }
-  }, [isAuthenticated, navigate, redirectAfterLogin]);
+  }, [isAuthenticated, isLoading, navigate, redirectAfterLogin]);
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
@@ -99,31 +99,9 @@ export default function AuthPage() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleFallbackAuth = (): { token: string; userName: string } => {
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (mode === 'login' && password === 'wrong') {
-      throw new Error('Невірний пароль');
-    }
-
-    if (mode === 'register' && normalizedEmail === 'taken@lpnu.ua') {
-      throw new Error('Email вже зайнятий');
-    }
-
-    const fallbackName =
-      mode === 'register'
-        ? name.trim()
-        : normalizedEmail.split('@')[0] || 'Студент НУЛП';
-
-    const mockJwt = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${btoa(
-      unescape(encodeURIComponent(JSON.stringify({ email: normalizedEmail, exp: Date.now() + 86400000 }))),
-    )}.fmn_signature`;
-
-    return { token: mockJwt, userName: fallbackName };
-  };
-
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isLoading || isSubmitting) return;
     setServerError(null);
 
     if (!validateForm()) return;
@@ -131,71 +109,38 @@ export default function AuthPage() {
     setIsSubmitting(true);
 
     try {
-      const endpoint =
-        mode === 'login' ? '/api/auth/login' : '/api/auth/register';
+      const payload = {
+        email: email.trim(),
+        password,
+        ...(mode === 'register' ? { name: name.trim() } : {}),
+      };
+      const response = await fetch(`${apiBaseUrl}/auth/${mode}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => {
+        throw new Error('Сервер авторизації недоступний. Спробуйте ще раз.');
+      });
+      const data: AuthApiResponse | null = await response.json().catch(() => null);
 
-      const payload =
-        mode === 'login'
-          ? { email: email.trim(), password }
-          : { name: name.trim(), email: email.trim(), password };
-
-      let token = '';
-      let userName = '';
-      let avatarUrl: string | undefined;
-
-      try {
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-
-        const contentType = response.headers.get('content-type') ?? '';
-
-        if (contentType.includes('application/json')) {
-          const data: AuthApiResponse = await response.json();
-
-          if (!response.ok) {
-            if (response.status === 401) {
-              throw new Error(data.message || 'Невірний email або пароль');
-            }
-            if (response.status === 409) {
-              throw new Error(data.message || 'Email вже зайнятий');
-            }
-            throw new Error(data.message || 'Помилка авторизації. Спробуйте ще раз.');
-          }
-
-          token = data.token || data.accessToken || '';
-          userName =
-            data.user?.name ||
-            (mode === 'register' ? name.trim() : email.trim().split('@')[0]);
-          avatarUrl = data.user?.avatarUrl;
-        } else {
-          // Якщо бекенд ще не підключений і Vite повернув HTML або 404
-          const fallback = handleFallbackAuth();
-          token = fallback.token;
-          userName = fallback.userName;
-        }
-      } catch (networkOrServerError) {
-        // Якщо це бізнес-помилка від бекенду — прокидаємо її далі
-        if (
-          networkOrServerError instanceof Error &&
-          networkOrServerError.message !== 'Failed to fetch'
-        ) {
-          throw networkOrServerError;
-        }
-
-        // Якщо сервер недоступний локально — використовуємо локальну сесію
-        const fallback = handleFallbackAuth();
-        token = fallback.token;
-        userName = fallback.userName;
+      if (response.status >= 500 || response.status === 404) {
+        throw new Error('Сервер авторизації недоступний. Спробуйте ще раз.');
+      }
+      if (!response.ok) {
+        const fallback = response.status === 401 ? 'Невірний email або пароль'
+          : response.status === 409 ? 'Ця електронна пошта вже зареєстрована'
+          : 'Помилка авторизації. Спробуйте ще раз.';
+        throw new Error(typeof data?.message === 'string' ? data.message : fallback);
       }
 
-      if (!token) {
-        throw new Error('Сервер не повернув токен доступу');
+      const token = data?.token;
+      const user = data?.user;
+      if (typeof token !== 'string' || !token.trim() ||
+          typeof user?.name !== 'string' || !user.name.trim()) {
+        throw new Error('Сервер не повернув дані сесії.');
       }
 
-      signIn(token, { name: userName, ...(avatarUrl ? { avatarUrl } : {}) });
+      signIn(token, { name: user.name, avatarUrl: user.avatarUrl });
       navigate(redirectAfterLogin, { replace: true });
     } catch (err) {
       const message =
@@ -270,13 +215,13 @@ export default function AuthPage() {
           </div>
 
           {/* Загальне повідомлення про помилку */}
-          {serverError && (
+          {(serverError || (!isSubmitting && restoreError)) && (
             <div
               role="alert"
               className="mb-5 flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
-              <span>{serverError}</span>
+              <span>{serverError || restoreError}</span>
             </div>
           )}
 
@@ -437,7 +382,7 @@ export default function AuthPage() {
             {/* Кнопка відправки */}
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isLoading || isSubmitting}
               className="w-full mt-2 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.99] disabled:opacity-60 disabled:pointer-events-none shadow-xs transition-all cursor-pointer"
             >
               <span>
