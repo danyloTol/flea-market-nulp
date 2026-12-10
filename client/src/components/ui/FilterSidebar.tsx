@@ -14,29 +14,6 @@ import {
   type FilterOption,
 } from '../../types/filters';
 
-const CATEGORIES: FilterOption[] = [
-  { id: 'all', label: 'Усі категорії' },
-  { id: 'books', label: 'Книги та конспекти' },
-  { id: 'electronics', label: 'Техніка та гаджети' },
-  { id: 'dorm', label: 'Для гуртожитку та побуту' },
-  { id: 'clothes', label: 'Одяг та взуття' },
-  { id: 'sport', label: 'Спорт та відпочинок' },
-];
-
-const NULP_LOCATIONS: FilterOption[] = [
-  { id: 'all', label: 'Будь-який корпус або гуртожиток' },
-  { id: 'guk', label: 'Головний корпус (ГУК)' },
-  { id: 'corpus-1', label: '1-й навчальний корпус' },
-  { id: 'corpus-4', label: '4-й навчальний корпус' },
-  { id: 'corpus-5', label: '5-й навчальний корпус' },
-  { id: 'corpus-19', label: '19-й навчальний корпус' },
-  { id: 'studmistechko', label: 'Студмістечко' },
-  { id: 'dorm-1', label: 'Гуртожиток №1' },
-  { id: 'dorm-3', label: 'Гуртожиток №3' },
-  { id: 'dorm-8', label: 'Гуртожиток №8' },
-  { id: 'dorm-11', label: 'Гуртожиток №11' },
-];
-
 interface FilterSidebarProps {
   filters?: FilterState;
   categories?: FilterOption[];
@@ -47,8 +24,8 @@ interface FilterSidebarProps {
 
 export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   filters: externalFilters,
-  categories = CATEGORIES,
-  locations = NULP_LOCATIONS,
+  categories = [{ id: 'all', label: 'Усі категорії' }],
+  locations = [{ id: 'all', label: 'Будь-який корпус або гуртожиток' }],
   onChange,
   onReset,
 }) => {
@@ -75,8 +52,9 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   };
 
   const handlePriceChange = (field: 'priceFrom' | 'priceTo', value: string) => {
-    if (value !== '' && !/^\d+$/.test(value)) return;
-    updateFilters({ [field]: value });
+    const normalized = value.replace(',', '.');
+    if (!/^\d*(?:\.\d{0,2})?$/.test(normalized)) return;
+    updateFilters({ [field]: normalized });
   };
 
   const handleOnlyFreeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -226,7 +204,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               <input
                 id="price-from"
                 type="text"
-                inputMode="numeric"
+                inputMode="decimal"
                 placeholder="Від"
                 disabled={currentFilters.onlyFree}
                 value={currentFilters.priceFrom}
@@ -242,7 +220,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               <input
                 id="price-to"
                 type="text"
-                inputMode="numeric"
+                inputMode="decimal"
                 placeholder="До"
                 disabled={currentFilters.onlyFree}
                 value={currentFilters.priceTo}
