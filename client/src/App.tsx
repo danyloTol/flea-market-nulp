@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext'
 import Navbar from './components/layout/Navbar'
 import Footer from './components/layout/Footer'
 import HomePage from './pages/HomePage'
+import CatalogPage from './pages/CatalogPage'
 import AuthPage from './pages/AuthPage'
 import CreateListingPage from './pages/CreateListingPage'
 import ProductDetailPage from './pages/ProductDetailPage'
@@ -21,7 +22,7 @@ function App() {
               <Routes>
                 {/* Головна сторінка з каталогом та фільтрами */}
                 <Route path="/" element={<HomePage />} />
-                <Route path="/catalog" element={<HomePage />} />
+                <Route path="/catalog" element={<CatalogPage />} />
                 {/* Деталі товару */}
                 <Route path="/product/:id" element={<ProductDetailPage />} />
                 <Route path="/login" element={<AuthPage />} />

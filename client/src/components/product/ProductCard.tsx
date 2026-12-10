@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Heart, MapPin } from 'lucide-react'
 
 export interface ProductCardProps {
@@ -88,12 +89,12 @@ export default function ProductCard({ product }: ProductCardProps) {
         </p>
 
         <h3 className="mt-[3.05cqw] truncate text-[5.34cqw] leading-tight font-semibold text-black dark:text-slate-100">
-          <a
-            href={`/product/${encodeURIComponent(String(product.id))}`}
+          <Link
+            to={`/product/${encodeURIComponent(String(product.id))}`}
             className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-blue-600"
           >
             {product.title}
-          </a>
+          </Link>
         </h3>
 
         <p className="mt-[4.58cqw] truncate text-[7.63cqw] leading-tight font-bold text-black dark:text-slate-100">
