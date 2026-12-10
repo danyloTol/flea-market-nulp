@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { GraduationCap, LogOut, Menu, Plus, Search, UserRound, X } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth, type AuthUser } from '../../context/AuthContext'
 
 export type NavbarUser = AuthUser
@@ -20,12 +20,26 @@ const focusRing =
 
 function SearchForm({ onNavigate, className = '' }: SearchFormProps) {
   const navigate = useNavigate()
-  const [query, setQuery] = useState('')
+  const { pathname } = useLocation()
+  const [searchParams] = useSearchParams()
+  const urlQuery = searchParams.get('q') ?? ''
+  const [draft, setDraft] = useState({ urlQuery, value: urlQuery })
+  if (draft.urlQuery !== urlQuery) {
+    setDraft({ urlQuery, value: urlQuery })
+  }
+  const query = draft.value
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const value = query.trim()
-    navigate(value ? `/catalog?q=${encodeURIComponent(value)}` : '/catalog')
+    const next = new URLSearchParams(
+      pathname === '/catalog' ? searchParams : undefined,
+    )
+    if (value) next.set('q', value)
+    else next.delete('q')
+    next.delete('page')
+    const params = next.toString()
+    navigate(params ? `/catalog?${params}` : '/catalog')
     onNavigate?.()
   }
 
@@ -42,7 +56,7 @@ function SearchForm({ onNavigate, className = '' }: SearchFormProps) {
         name="q"
         type="search"
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => setDraft({ urlQuery, value: event.target.value })}
         placeholder="Пошук оголошень..."
         className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
       />

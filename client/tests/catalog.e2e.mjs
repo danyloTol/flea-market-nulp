@@ -1,0 +1,254 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { access, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { test } from 'node:test'
+import { preview } from 'vite'
+
+// Run after npm run build. Uses Chrome/Edge and Node's native CDP WebSocket,
+// with deterministic API responses; no database changes or browser dependency.
+const candidates = [process.env.CHROME_BIN,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  '/usr/bin/google-chrome', '/usr/bin/chromium',
+].filter(Boolean)
+let executable
+for (const candidate of candidates) {
+  try { await access(candidate); executable = candidate; break } catch { /* Try next browser. */ }
+}
+assert(executable, 'Install Chrome/Edge or set CHROME_BIN to run browser tests')
+const profile = await mkdtemp(join(tmpdir(), 'fmn57-browser-'))
+const server = await preview({ preview: { host: '127.0.0.1', port: 4173, strictPort: true } })
+const base = 'http://127.0.0.1:4173'
+const browser = spawn(executable, ['--headless=new', '--disable-gpu', '--no-first-run',
+  '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
+{ windowsHide: true, stdio: 'ignore' })
+let socket
+const pending = new Map()
+let sequence = 0
+let mode = 'normal'
+const exceptions = []
+const requests = []
+const categories = [
+  { id: 'books-uuid', name: 'Книги та конспекти', slug: 'books' },
+  { id: 'electronics-uuid', name: 'Техніка та ґаджети', slug: 'electronics' },
+  { id: 'sport-uuid', name: 'Спорт', slug: 'sport' },
+]
+const products = Array.from({ length: 61 }, (_, index) => ({
+  id: `listing-${index + 1}`, title: `Оголошення ${index + 1}`, description: `Опис ${index + 1}`,
+  price: index % 5 === 0 ? 0 : (index + 1) * 10, images: [],
+  category: categories[index === 60 ? 2 : index % 2],
+  location: index === 60 ? 'Гуртожиток №11' : index % 3 === 0 ? 'Головний корпус' : '5-й корпус',
+  createdAt: '2026-12-01T12:00:00.000Z',
+}))
+
+function send(method, params = {}) {
+  return new Promise((resolveResult, reject) => {
+    const id = ++sequence
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`CDP timeout: ${method}`)) }, 15000)
+    pending.set(id, { resolve: resolveResult, reject, timer })
+    socket.send(JSON.stringify({ id, method, params }))
+  })
+}
+async function evaluate(expression) {
+  const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+  if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description)
+  return result.result.value
+}
+async function until(check) {
+  const deadline = Date.now() + 15000
+  while (Date.now() < deadline) {
+    if (await check()) return
+    await delay(50)
+  }
+  throw new Error('Timed out waiting for browser state')
+}
+const waitFor = (expression) => until(() => evaluate(`Boolean(${expression})`))
+const loaded = () => waitFor('document.querySelector("section[aria-busy=false]") && !document.querySelector("[role=alert]")')
+async function navigate(path = '/catalog') {
+  const token = String(++sequence)
+  await evaluate(`window.testNavigationId = ${JSON.stringify(token)}`)
+  await send('Page.navigate', { url: base + path })
+  await waitFor(`window.testNavigationId !== ${JSON.stringify(token)} && location.pathname === ${JSON.stringify(new URL(base + path).pathname)} && document.readyState === 'complete'`)
+  if (path.startsWith('/catalog')) await loaded()
+}
+async function input(selector, value) {
+  await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus(); document.querySelector(${JSON.stringify(selector)}).select()`)
+  await send('Input.insertText', { text: value })
+  await evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))')
+}
+const click = (label) => evaluate(`[...document.querySelectorAll('button')].find(e => e.textContent.trim() === ${JSON.stringify(label)}).click()`)
+const count = () => evaluate('document.querySelectorAll("article").length')
+const params = async () => new URLSearchParams(await evaluate('location.search'))
+
+async function respond(event) {
+  const query = new URL(event.request.url).searchParams
+  requests.push(Object.fromEntries(query))
+  if (mode === 'offline') return send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'InternetDisconnected' })
+  const fail = mode === 'error' || (mode === 'options-error' && query.get('limit') === '50')
+  if (query.get('search') === 'повільний') await delay(400)
+  const filtered = products.filter((p) =>
+    (!query.has('search') || `${p.title} ${p.description}`.toLowerCase().includes(query.get('search').toLowerCase())) &&
+    (!query.has('categoryId') || p.category.id === query.get('categoryId')) &&
+    (!query.has('location') || p.location.includes(query.get('location'))) &&
+    (!query.has('minPrice') || p.price >= Number(query.get('minPrice'))) &&
+    (!query.has('maxPrice') || p.price <= Number(query.get('maxPrice'))))
+  const page = Number(query.get('page') || 1)
+  const limit = Number(query.get('limit') || 12)
+  const payload = { data: filtered.slice((page - 1) * limit, page * limit),
+    pagination: { total: filtered.length, page, limit, totalPages: Math.ceil(filtered.length / limit) } }
+  await send('Fetch.fulfillRequest', { requestId: event.requestId, responseCode: fail ? 500 : 200,
+    responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+    body: Buffer.from(JSON.stringify(fail ? { message: 'Test error' } : payload)).toString('base64') })
+}
+
+try {
+  let debuggingPort
+  await until(async () => {
+    try { debuggingPort = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]; return true } catch { return false }
+  })
+  const targets = await (await fetch(`http://127.0.0.1:${debuggingPort}/json/list`)).json()
+  socket = new WebSocket(targets.find((target) => target.type === 'page').webSocketDebuggerUrl)
+  await once(socket, 'open')
+  socket.onmessage = ({ data }) => {
+    const message = JSON.parse(data)
+    if (message.id) {
+      const call = pending.get(message.id)
+      if (!call) return
+      clearTimeout(call.timer)
+      pending.delete(message.id)
+      if (message.error) call.reject(new Error(message.error.message))
+      else call.resolve(message.result)
+    } else if (message.method === 'Runtime.exceptionThrown') exceptions.push(message.params.exceptionDetails)
+    else if (message.method === 'Fetch.requestPaused') respond(message.params).catch((error) => {
+      // An aborted fetch no longer has an interception ID when its delayed response finishes.
+      if (!error.message.includes('Invalid InterceptionId')) exceptions.push(error.message)
+    })
+  }
+  await send('Page.enable')
+  await send('Runtime.enable')
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*/api/products*', requestStage: 'Request' }] })
+
+  await test('direct production /catalog load and refresh preserve search, filters and page', async () => {
+    assert.equal((await fetch(base + '/catalog')).status, 200)
+    await navigate('/catalog?q=Оголошення&categoryId=electronics-uuid&page=2')
+    assert.equal(await evaluate('document.querySelector("h1").textContent.trim()'), 'Каталог оголошень')
+    assert.equal(await count(), 12)
+    assert.equal(await evaluate('document.querySelector("input[name=q]").value'), 'Оголошення')
+    assert(await evaluate('document.querySelector("input[value=electronics-uuid]").checked'))
+    await send('Page.reload')
+    await delay(100)
+    await loaded()
+    assert.equal((await params()).get('page'), '2')
+    assert.equal(await count(), 12)
+  })
+  await test('Navbar catalog navigation keeps home distinct and uses client routing', async () => {
+    await navigate('/')
+    assert.equal(await evaluate('document.querySelector("h1").textContent.trim()'), 'Свіжі оголошення')
+    await evaluate(`window.routingMarker = true; document.querySelector('a[href="/catalog"]').click()`)
+    await loaded()
+    assert.equal(await evaluate('window.routingMarker'), true)
+    assert.equal(await evaluate('document.querySelector("h1").textContent.trim()'), 'Каталог оголошень')
+    assert.equal(await evaluate('document.querySelectorAll("input[type=radio]").length'), 4)
+    assert(await evaluate('[...document.querySelector("#location-select").options].some(o => o.value === "Гуртожиток №11")'))
+  })
+  await test('pagination uses server totals, boundaries and browser history', async () => {
+    await navigate()
+    await click('Наступна'); await loaded()
+    assert.equal((await params()).get('page'), '2')
+    assert.equal(await evaluate('document.querySelector("article h3").textContent.trim()'), 'Оголошення 13')
+    await evaluate('history.back()'); await loaded()
+    assert.equal((await params()).get('page'), null)
+    await navigate('/catalog?page=6')
+    assert.equal(await count(), 1)
+    assert(await evaluate('[...document.querySelectorAll("button")].find(b => b.textContent.trim() === "Наступна").disabled'))
+    await navigate('/catalog?page=99')
+    assert.equal((await params()).get('page'), '6')
+    for (const page of ['-1', 'abc', '1.5', 'Infinity']) {
+      await navigate(`/catalog?page=${page}`)
+      assert.equal(await count(), 12)
+    }
+  })
+  await test('Navbar search preserves filters and resets pagination', async () => {
+    await navigate('/catalog?categoryId=electronics-uuid&page=2')
+    await input('input[name=q]', 'Оголошення')
+    await evaluate('document.querySelector("form[role=search]").requestSubmit()'); await loaded()
+    assert.equal((await params()).get('q'), 'Оголошення')
+    assert.equal((await params()).get('categoryId'), 'electronics-uuid')
+    assert.equal((await params()).get('page'), null)
+  })
+  await test('category, location, prices, free-only and reset work together', async () => {
+    await evaluate('document.querySelector("input[value=books-uuid]").click()'); await loaded()
+    await evaluate('const select = document.querySelector("#location-select"); select.value = "Головний корпус"; select.dispatchEvent(new Event("change", { bubbles: true }))'); await loaded()
+    await input('#price-from', '100'); await input('#price-to', '400'); await loaded()
+    assert.equal(await count(), 4)
+    await evaluate('document.querySelector("input[type=checkbox]").click()'); await loaded()
+    assert.equal(await count(), 2)
+    assert(await evaluate('document.querySelector("#price-from").disabled && document.querySelector("#price-to").disabled'))
+    assert(requests.some((q) => q.minPrice === '0' && q.maxPrice === '0'))
+    await click('Скинути фільтри'); await loaded()
+    assert.equal((await params()).get('q'), 'Оголошення')
+    assert.equal((await params()).get('categoryId'), null)
+    assert.equal(await count(), 12)
+  })
+  await test('empty results and late responses never show stale products', async () => {
+    await navigate()
+    await input('input[name=q]', 'повільний')
+    await evaluate('document.querySelector("form[role=search]").requestSubmit()')
+    await until(() => requests.some((query) => query.search === 'повільний'))
+    await input('input[name=q]', 'Оголошення 61')
+    await evaluate('document.querySelector("form[role=search]").requestSubmit()'); await loaded()
+    await delay(600)
+    assert.equal(await count(), 1, JSON.stringify({ params: Object.fromEntries(await params()), requests: requests.slice(-5) }))
+    await navigate('/catalog?q=does-not-exist')
+    assert.equal(await count(), 0)
+    assert(await evaluate('document.body.textContent.includes("Нічого не знайдено")'))
+  })
+  await test('HTTP, network and metadata errors recover using retry', async () => {
+    for (const failure of ['error', 'offline', 'options-error']) {
+      mode = failure
+      await send('Page.navigate', { url: base + '/catalog' })
+      await waitFor('document.querySelector("[role=alert]")')
+      assert.equal(await count(), 0)
+      mode = 'normal'
+      await click('Спробувати ще раз'); await loaded()
+      assert.equal(await count(), 12)
+    }
+  })
+  await test('existing card supports favorites and missing images', async () => {
+    await evaluate('document.querySelector("article button").click()')
+    assert.equal(await evaluate('document.querySelector("article button").getAttribute("aria-pressed")'), 'true')
+    assert.equal(await evaluate('location.pathname'), '/catalog')
+    assert(await evaluate('document.querySelector("article").textContent.includes("Фото відсутнє")'))
+    assert.equal(await evaluate('document.querySelector("article a").getAttribute("href")'), '/product/listing-1')
+  })
+  await test('mobile filters open without horizontal overflow', async () => {
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+    assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'))
+    await evaluate('[...document.querySelectorAll("button")].find(b => b.textContent.includes("Фільтри товарів")).click()')
+    assert(await evaluate('document.querySelector("input[type=radio]").checkVisibility()'))
+  })
+  await test('profile, product and unknown routes keep their existing output', async () => {
+    for (const path of ['/profile', '/product/demo-1', '/missing-route']) {
+      await navigate(path)
+      assert.notEqual(await evaluate('document.querySelector("h1")?.textContent.trim()'), 'Каталог оголошень')
+      assert(await evaluate('document.querySelector("main").textContent.trim().length > 0'))
+    }
+    assert.deepEqual(exceptions, [])
+  })
+} finally {
+  socket?.close()
+  for (const call of pending.values()) clearTimeout(call.timer)
+  const exited = once(browser, 'exit')
+  browser.kill()
+  await Promise.race([exited, delay(3000)])
+  await new Promise((done) => server.httpServer.close(done))
+  const absoluteProfile = resolve(profile)
+  assert.equal(dirname(absoluteProfile), resolve(tmpdir()))
+  assert(basename(absoluteProfile).startsWith('fmn57-browser-'))
+  await rm(absoluteProfile, { recursive: true, force: true, maxRetries: 3 }).catch(() => {})
+}

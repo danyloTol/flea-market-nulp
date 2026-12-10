@@ -58,6 +58,22 @@ npm run dev
 ```
 Відкриється на: `http://localhost:5173`
 
+Каталог доступний на `/catalog`. Локальні запити `/api` проксіюються на
+`http://localhost:5000`; для окремого API у deployment задайте
+`VITE_API_BASE_URL` за прикладом `client/.env.example` (адреса включає `/api`).
+Для Vercel з Root Directory `client` додано rewrite прямого переходу на `/catalog`.
+
+Перевірки frontend (з папки `client`):
+```bash
+npm run build
+npm run lint
+npm test
+npm run test:browser
+```
+Браузерні тести перевіряють production build з контрольованими API-відповідями.
+Потрібен Chrome або Edge; нестандартний шлях можна задати через `CHROME_BIN`.
+Build слід виконати перед браузерними тестами; backend для них не потрібен.
+
 ### 3. Запустити Backend (server)
 ```bash
 cd server

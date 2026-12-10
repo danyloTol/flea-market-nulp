@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext'
 import Navbar from './components/layout/Navbar'
 import Footer from './components/layout/Footer'
 import HomePage from './pages/HomePage'
+import CatalogPage from './pages/CatalogPage'
 import ProductDetailPage from './pages/ProductDetailPage'
 import ProfilePage, { type StudentListing, type StudentProfile } from './pages/ProfilePage'
 
@@ -43,6 +44,7 @@ function App() {
             <Routes>
               {/* Головна сторінка з каталогом та фільтрами */}
               <Route path="/" element={<HomePage />} />
+              <Route path="/catalog" element={<CatalogPage />} />
               {/* Деталі товару */}
               <Route path="/product/:id" element={<ProductDetailPage />} />
               {/* Профіль користувача */}
