@@ -75,12 +75,12 @@ export default function ModerationPage() {
   if (!isAuthenticated || user?.role !== 'MODERATOR') {
     return (
       <div className="mx-auto flex min-h-[55vh] max-w-2xl items-center justify-center px-4 py-12">
-        <div className="w-full rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-red-50 text-red-600">
+        <div className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-8 text-center shadow-sm">
+          <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-300">
             <ShieldAlert className="size-7" />
           </span>
-          <h1 className="mt-4 text-xl font-bold text-slate-900">Доступ обмежено</h1>
-          <p className="mt-2 text-sm text-slate-600">
+          <h1 className="mt-4 text-xl font-bold text-slate-900 dark:text-slate-100">Доступ обмежено</h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
             Ця сторінка доступна лише авторизованим користувачам із роллю MODERATOR.
           </p>
           <Link
@@ -98,8 +98,8 @@ export default function ModerationPage() {
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Панель модерації</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Панель модерації</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Керування акаунтами студентів, блокування порушників та видалення спам-профілів.
           </p>
         </div>
@@ -107,28 +107,28 @@ export default function ModerationPage() {
           type="button"
           onClick={() => void loadUsers()}
           disabled={loading}
-          className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
         >
           Оновити список
         </button>
       </div>
 
       {error && (
-        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="mb-5 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/60 px-4 py-3 text-sm text-red-700 dark:text-red-300">
           {error}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm">
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
-            <LoaderCircle className="size-5 animate-spin text-[#244393]" />
+          <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500 dark:text-slate-400">
+            <LoaderCircle className="size-5 animate-spin text-[#244393] dark:text-blue-300" />
             Завантаження користувачів...
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-              <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-700 text-left text-sm">
+              <thead className="bg-slate-50 dark:bg-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <tr>
                   <th className="px-5 py-3.5">Користувач</th>
                   <th className="px-5 py-3.5">Email</th>
@@ -138,35 +138,35 @@ export default function ModerationPage() {
                   <th className="px-5 py-3.5 text-right">Дії</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {users.map((item) => {
                   const isModerator = item.role === 'MODERATOR'
                   const isBanned = Boolean(item.bannedAt)
                   const isBusy = busyId === item.id
 
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-4 font-medium text-slate-900">{item.name}</td>
-                      <td className="px-5 py-4 text-slate-600">{item.email}</td>
+                    <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/70">
+                      <td className="px-5 py-4 font-medium text-slate-900 dark:text-slate-100">{item.name}</td>
+                      <td className="px-5 py-4 text-slate-600 dark:text-slate-300">{item.email}</td>
                       <td className="px-5 py-4">
                         <span
                           className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                             isModerator
-                              ? 'bg-blue-50 text-[#244393] ring-1 ring-blue-200'
-                              : 'bg-slate-100 text-slate-700'
+                              ? 'bg-blue-50 dark:bg-blue-950 text-[#244393] dark:text-blue-300 ring-1 ring-blue-200 dark:ring-blue-800'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
                           }`}
                         >
                           {item.role}
                         </span>
                       </td>
-                      <td className="px-5 py-4 text-slate-600">{item._count.products}</td>
+                      <td className="px-5 py-4 text-slate-600 dark:text-slate-300">{item._count.products}</td>
                       <td className="px-5 py-4">
                         {isBanned ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-red-200">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-red-50 dark:bg-red-950/60 px-2.5 py-0.5 text-xs font-semibold text-red-700 dark:text-red-300 ring-1 ring-red-200 dark:ring-red-800">
                             Заблокований
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-200 dark:ring-emerald-800">
                             Активний
                           </span>
                         )}
@@ -182,8 +182,8 @@ export default function ModerationPage() {
                               onClick={() => void handleToggleBan(item)}
                               className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
                                 isBanned
-                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                  : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                  ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900'
+                                  : 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900'
                               }`}
                             >
                               {isBanned ? (
@@ -202,7 +202,7 @@ export default function ModerationPage() {
                               type="button"
                               disabled={isBusy}
                               onClick={() => setConfirmDeleteUser(item)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 dark:border-red-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-red-700 dark:text-red-300 transition-colors hover:bg-red-50 dark:hover:bg-red-950 disabled:opacity-50"
                             >
                               <Trash2 className="size-3.5" />
                               Видалити
@@ -224,23 +224,23 @@ export default function ModerationPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-black/70 p-4"
         >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-xl">
             <div className="flex items-start gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-red-50 dark:bg-red-950/60 text-red-600 dark:text-red-300">
                 <AlertTriangle className="size-5" />
               </span>
               <div>
-                <h2 id="delete-modal-title" className="text-lg font-bold text-slate-900">
+                <h2 id="delete-modal-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">
                   Видалити користувача?
                 </h2>
-                <p className="mt-2 text-sm text-slate-600">
+                <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
                   Ви збираєтесь видалити акаунт{' '}
-                  <strong className="text-slate-900">{confirmDeleteUser.name}</strong> (
-                  <span className="font-medium text-slate-800">{confirmDeleteUser.email}</span>).
+                  <strong className="text-slate-900 dark:text-slate-100">{confirmDeleteUser.name}</strong> (
+                  <span className="font-medium text-slate-800 dark:text-slate-200">{confirmDeleteUser.email}</span>).
                 </p>
-                <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+                <p className="mt-2 rounded-lg bg-red-50 dark:bg-red-950/60 px-3 py-2 text-xs font-medium text-red-700 dark:text-red-300">
                   Увага: разом із цим акаунтом із бази даних назавжди буде видалено всі його оголошення (
                   {confirmDeleteUser._count.products} шт.)!
                 </p>
@@ -252,7 +252,7 @@ export default function ModerationPage() {
                 type="button"
                 disabled={busyId === confirmDeleteUser.id}
                 onClick={() => setConfirmDeleteUser(null)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 Скасувати
               </button>
