@@ -154,6 +154,10 @@ export default function Navbar() {
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuId = useId()
+  const navItems =
+  user?.role === 'MODERATOR'
+    ? [...navigation, { label: 'Модерація', to: '/moderation' as const }]
+    : navigation
 
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
@@ -188,7 +192,7 @@ export default function Navbar() {
         </Link>
 
         <nav aria-label="Основна навігація" className="ml-2 hidden items-center gap-1 xl:flex">
-          {navigation.map(({ label, to }) => (
+          {navItems.map(({ label, to }) => (
             <Link
               key={to}
               to={to}
@@ -239,7 +243,7 @@ export default function Navbar() {
       >
         <div className="mx-auto flex max-w-7xl flex-col gap-2">
           <SearchForm className="mb-2 md:hidden" onNavigate={closeMenu} />
-          {navigation.map(({ label, to }) => (
+          {navItems.map(({ label, to }) => (
             <Link
               key={to}
               to={to}

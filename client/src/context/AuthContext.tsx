@@ -8,13 +8,17 @@ import {
   type ReactNode,
 } from 'react'
 
+export type UserRole = 'USER' | 'MODERATOR'
+
 /** Key shared with the future login implementation. */
 export const AUTH_TOKEN_KEY = 'token'
 const AUTH_USER_KEY = 'fmn:auth-user'
 
 export type AuthUser = {
+  id?: string
   name: string
   avatarUrl?: string
+  role?: UserRole
 }
 
 type AuthSession = {
@@ -48,15 +52,19 @@ function readStoredSession(): AuthSession | null {
     const record = parsed as Record<string, unknown>
     if (typeof record.name !== 'string' || !record.name.trim()) return { token, user: null }
 
+    const role: UserRole | undefined = record.role === 'MODERATOR' || record.role === 'USER' ? record.role : undefined
+
     return {
       token,
       user: {
-        name: record.name.trim(),
-        ...(typeof record.avatarUrl === 'string' && record.avatarUrl.trim()
-          ? { avatarUrl: record.avatarUrl }
-          : {}),
-      },
-    }
+        ...(typeof record.id === 'string' && record.id ? { id: record.id } : {}),
+      name: record.name.trim(),
+      ...(typeof record.avatarUrl === 'string' && record.avatarUrl.trim()
+        ? { avatarUrl: record.avatarUrl }
+        : {}),
+      ...(role ? { role } : {}),
+    },
+  }
   } catch {
     return null
   }
@@ -73,7 +81,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const nextSession: AuthSession = {
       token,
-      user: { name, ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}) },
+      user: {
+        ...(user.id ? { id: user.id } : {}),
+        name,
+        ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
+        ...(user.role ? { role: user.role } : {}),
+      },
     }
 
     localStorage.setItem(AUTH_TOKEN_KEY, token)
