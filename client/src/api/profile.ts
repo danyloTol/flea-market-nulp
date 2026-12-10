@@ -24,6 +24,7 @@ export interface CurrentProfile {
   email: string
   telegram: string | null
   institute: string | null
+  role?: 'USER' | 'MODERATOR'
 }
 
 export interface UpdateProfilePayload {
@@ -83,7 +84,8 @@ function parseCurrentProfile(profile: unknown): CurrentProfile {
     typeof value.name !== 'string' ||
     typeof value.email !== 'string' ||
     !(value.telegram === null || typeof value.telegram === 'string') ||
-    !(value.institute === null || typeof value.institute === 'string')
+    !(value.institute === null || typeof value.institute === 'string') ||
+    (value.role !== undefined && value.role !== 'USER' && value.role !== 'MODERATOR')
   ) {
     throw new Error('Некоректна відповідь сервера')
   }
