@@ -736,7 +736,13 @@ export default function ProfilePage() {
   const { token, logout, signIn } = useAuth()
   const updateUser = useCallback((profile: CurrentProfile) => {
     if (!token) return
-    try { signIn(token, { name: profile.name }) } catch { /* Profile data remains available if its cache cannot be saved. */ }
+    try {
+      signIn(token, {
+        id: profile.id,
+        name: profile.name,
+        ...(profile.role ? { role: profile.role } : {}),
+      })
+    } catch { /* Profile data remains available if its cache cannot be saved. */ }
   }, [token, signIn])
   return token
     ? <AuthenticatedProfile key={token} token={token} onUnauthorized={logout} onProfileLoaded={updateUser} />
