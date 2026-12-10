@@ -25,3 +25,27 @@ Session restoration is still being finalized. If a protected action fails after 
 - **Backend:** Node.js, Express, Prisma
 - **Database:** PostgreSQL
 - **Photo storage:** Cloudinary
+
+## Frontend checks
+
+The catalog has its own page at `/catalog`. Both the home page and catalog use
+the shared product catalog component, including API search, filters, pagination,
+responsive layouts, and dark mode. Query parameters survive page refreshes.
+
+Run from `client`:
+
+```bash
+npm run build
+npm run lint
+npm test
+npm run test:browser
+```
+
+Browser tests use the production build and controlled API responses. Build first;
+the backend is not required. Chrome or Edge must be installed, or its executable
+path supplied through `CHROME_BIN`.
+
+Local `/api` requests are proxied to `http://127.0.0.1:5000`; `API_PORT` can override
+the backend port. For a separate deployment API, set `VITE_API_BASE_URL` as shown
+in `client/.env.example`. Existing Vercel rewrites cover the API and SPA routes,
+including direct navigation and refresh at `/catalog`.
