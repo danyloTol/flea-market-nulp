@@ -41,6 +41,10 @@ async function createProfileApp(count = 4) {
       && (!where.status || (typeof where.status === 'string' ? product.status === where.status : where.status.in.includes(product.status)))
   }
   const prisma = {
+    session: { findFirst: async ({ where }) => {
+      const user = users.find(u => u.id === where.userId && where.id === 'session-' + u.id)
+      return user ? { user } : null
+    } },
     user: { findUnique: async ({ where }) => {
       checkFailure('me')
       return users.find((user) => user.id === where.id) ?? null
@@ -71,7 +75,7 @@ async function createProfileApp(count = 4) {
     ['getProducts', 'getMyProducts', 'getProductById', 'createProduct', 'updateProductStatus', 'deleteProduct'])
   const { getMe } = loadSource('src/controllers/authController.ts', { prisma, jwt, bcrypt: {} }, ['getMe'])
   const jwtSecret = 'profile-test-only-secret'
-  const { authenticateToken } = loadSource('src/middleware/authMiddleware.ts', { jwt, jwtSecret }, ['authenticateToken'])
+  const { authenticateToken } = loadSource('src/middleware/authMiddleware.ts', { prisma, jwt, jwtSecret }, ['authenticateToken'])
   const { router } = loadSource('src/routes/productRoutes.ts', { Router: express.Router, ...handlers, authenticateToken }, ['router'])
   const app = express()
   app.use(express.json())
@@ -82,7 +86,7 @@ async function createProfileApp(count = 4) {
   })
   return {
     state, router, url: `http://127.0.0.1:${server.address().port}`,
-    token: (userId = 'owner-a') => jwt.sign({ userId, email: 'test@example.com' }, jwtSecret, { expiresIn: '1h' }),
+    token: (userId = 'owner-a') => jwt.sign({ userId, sessionId: 'session-' + userId }, jwtSecret, { expiresIn: '1h' }),
     close: () => new Promise((resolve) => server.close(resolve)),
   }
 }
