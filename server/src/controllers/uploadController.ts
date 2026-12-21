@@ -24,7 +24,7 @@ export const uploadImage = async (req: Request, res: Response): Promise<void> =>
     // Завантаження файлу через потік прямо в Cloudinary
     const uploadStream = cloudinary.uploader.upload_stream(
       {
-        folder: 'fleamarket-nulp', // окрема папка на Cloudinary
+        asset_folder: process.env.CLOUDINARY_FOLDER?.trim() || 'flea-market-portfolio',
         transformation: [
           { width: 1200, height: 1200, crop: 'limit' }, // оптимізація розміру
           { quality: 'auto' }, // автокомпресія якості
