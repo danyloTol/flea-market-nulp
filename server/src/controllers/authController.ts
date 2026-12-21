@@ -7,6 +7,21 @@ import { AuthRequest } from '../middleware/authMiddleware';
 
 const SALT_ROUNDS = 10;
 
+const refreshCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax',
+  path: '/api/auth',
+} as const;
+
+function readRefreshToken(req: Request): string | undefined {
+  const cookie = req.headers.cookie?.split(';')
+    .map(part => part.trim())
+    .find(part => part.startsWith('refreshToken='));
+  const token = cookie?.slice('refreshToken='.length);
+  return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : undefined;
+}
+
 function prepareSession() {
   const { token, refreshTokenHash, expiresAt } = generateRefreshToken();
   return {
@@ -22,23 +37,36 @@ function issueTokens(res: Response, userId: string, session: {
   const accessToken = generateAccessToken(userId, session.data.id);
   res.set('Cache-Control', 'no-store');
   res.cookie('refreshToken', session.refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/api/auth',
+    ...refreshCookieOptions,
     expires: session.data.expiresAt,
   });
   return accessToken;
 }
 
+export const logout = async (req: Request, res: Response): Promise<void> => {
+  res.set('Cache-Control', 'no-store');
+  const token = readRefreshToken(req);
+  if (token) {
+    try {
+      await prisma.session.updateMany({
+        where: { refreshTokenHash: hashRefreshToken(token), revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    } catch {
+      // Keep the cookie so the client can retry revocation.
+      res.status(503).json({ message: 'Не вдалося завершити сесію. Спробуйте ще раз.' });
+      return;
+    }
+  }
+  res.clearCookie('refreshToken', refreshCookieOptions);
+  res.status(204).end();
+};
+
 export const refresh = async (req: Request, res: Response): Promise<void> => {
   res.set('Cache-Control', 'no-store');
-  const cookie = req.headers.cookie?.split(';')
-    .map(part => part.trim())
-    .find(part => part.startsWith('refreshToken='));
-  const token = cookie?.slice('refreshToken='.length);
+  const token = readRefreshToken(req);
   const invalidSession = { message: 'Сесія недійсна або завершена. Увійдіть знову.' };
-  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+  if (!token) {
     res.status(401).json(invalidSession);
     return;
   }
