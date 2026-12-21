@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
-import { generateAccessToken, generateRefreshToken } from '../services/authTokens';
+import { generateAccessToken, generateRefreshToken, hashRefreshToken } from '../services/authTokens';
 import prisma from '../prisma';
 import { AuthRequest } from '../middleware/authMiddleware';
 
@@ -15,7 +15,10 @@ function prepareSession() {
   };
 }
 
-function issueTokens(res: Response, userId: string, session: ReturnType<typeof prepareSession>) {
+function issueTokens(res: Response, userId: string, session: {
+  refreshToken: string;
+  data: { id: string; expiresAt: Date };
+}) {
   const accessToken = generateAccessToken(userId, session.data.id);
   res.set('Cache-Control', 'no-store');
   res.cookie('refreshToken', session.refreshToken, {
@@ -27,6 +30,46 @@ function issueTokens(res: Response, userId: string, session: ReturnType<typeof p
   });
   return accessToken;
 }
+
+export const refresh = async (req: Request, res: Response): Promise<void> => {
+  res.set('Cache-Control', 'no-store');
+  const cookie = req.headers.cookie?.split(';')
+    .map(part => part.trim())
+    .find(part => part.startsWith('refreshToken='));
+  const token = cookie?.slice('refreshToken='.length);
+  const invalidSession = { message: 'Сесія недійсна або завершена. Увійдіть знову.' };
+  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    res.status(401).json(invalidSession);
+    return;
+  }
+
+  try {
+    const next = generateRefreshToken();
+    // Consume the old hash atomically, keeping the original session deadline.
+    const [session] = await prisma.session.updateManyAndReturn({
+      where: {
+        refreshTokenHash: hashRefreshToken(token),
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        user: { bannedAt: null },
+      },
+      data: { refreshTokenHash: next.refreshTokenHash },
+      select: { id: true, userId: true, expiresAt: true },
+    });
+    if (!session) {
+      // A concurrent request may already have set the replacement cookie.
+      res.status(401).json(invalidSession);
+      return;
+    }
+    const accessToken = issueTokens(res, session.userId, {
+      refreshToken: next.token,
+      data: session,
+    });
+    res.json({ token: accessToken });
+  } catch {
+    res.status(500).json({ message: 'Не вдалося оновити сесію.' });
+  }
+};
 
 // 1. Реєстрація нового студента (POST /api/auth/register)
 export const register = async (req: Request, res: Response): Promise<void> => {
