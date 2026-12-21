@@ -74,6 +74,7 @@ async function navigate(path = '/catalog') {
   await evaluate(`window.testNavigationId = ${JSON.stringify(token)}`)
   await send('Page.navigate', { url: base + path })
   await waitFor(`window.testNavigationId !== ${JSON.stringify(token)} && document.readyState === 'complete'`)
+  await waitFor('!document.querySelector("#root > p[role=status]")')
   if (path.startsWith('/catalog')) await loaded()
 }
 async function input(selector, value) {
@@ -85,8 +86,8 @@ const click = (label) => evaluate(`[...document.querySelectorAll('button')].find
 const count = () => evaluate('document.querySelectorAll("article").length')
 const params = async () => new URLSearchParams(await evaluate('location.search'))
 
+let authenticated = false
 async function respond(event) {
-  assert.equal(event.request.method, 'GET', 'Browser checks must not mutate data')
   const url = new URL(event.request.url)
   const query = url.searchParams
   const fulfill = (body, status = 200) => send('Fetch.fulfillRequest', {
@@ -94,6 +95,11 @@ async function respond(event) {
     responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
     body: Buffer.from(JSON.stringify(body)).toString('base64'),
   })
+  if (url.pathname.endsWith('/auth/refresh')) {
+    assert.equal(event.request.method, 'POST')
+    return authenticated ? fulfill({ token: 'browser-test-token' }) : fulfill({}, 401)
+  }
+  assert.equal(event.request.method, 'GET', 'Browser checks must not mutate data')
   const student = { id: 'student-id', name: 'Тестовий студент', email: 'student@example.org',
     telegram: null, institute: 'ІКНІ', role: browserRole }
   if (url.pathname.endsWith('/auth/me')) return fulfill(student)
@@ -282,7 +288,7 @@ try {
     await waitFor('document.querySelector("h1")?.textContent.trim() === "Оголошення 1"')
   })
   await test('authenticated profile, create form and moderator panel remain available', async () => {
-    await evaluate('localStorage.setItem("token", "browser-test-token"); localStorage.setItem("fmn:auth-user", JSON.stringify({ id: "student-id", name: "Тестовий студент", role: "USER" }))')
+    authenticated = true
     await navigate('/profile')
     await waitFor('document.querySelector("h1")?.textContent.trim() === "Тестовий студент"')
     await navigate('/create')
@@ -291,10 +297,9 @@ try {
     await navigate('/moderation')
     assert.equal(await evaluate('document.querySelector("h1").textContent.trim()'), 'Доступ обмежено')
     browserRole = 'MODERATOR'
-    await evaluate('localStorage.setItem("fmn:auth-user", JSON.stringify({ id: "student-id", name: "Тестовий студент", role: "MODERATOR" }))')
     await navigate('/moderation')
     await waitFor('document.querySelector("h1")?.textContent.trim() === "Панель модерації" && document.querySelector("tbody tr")')
-    await evaluate('localStorage.removeItem("token"); localStorage.removeItem("fmn:auth-user")')
+    authenticated = false
     assert.deepEqual(exceptions, [])
   })
 } finally {

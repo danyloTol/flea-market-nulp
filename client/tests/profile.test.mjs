@@ -3,9 +3,13 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { transformWithOxc } from 'vite'
 
+const sessionSource = await readFile(new URL('../src/api/session.ts', import.meta.url), 'utf8')
+const sessionModule = await transformWithOxc(sessionSource, 'session.ts')
+const sessionUrl = 'data:text/javascript;base64,' + Buffer.from(sessionModule.code).toString('base64')
+
 const source = await readFile(new URL('../src/api/profile.ts', import.meta.url), 'utf8')
 async function loadApi(baseUrl = '') {
-  const { code } = await transformWithOxc(source.replace('import.meta.env.VITE_API_BASE_URL', JSON.stringify(baseUrl)), 'profile.ts')
+  const { code } = await transformWithOxc(source.replace('./session.ts', sessionUrl).replace('import.meta.env.VITE_API_BASE_URL', JSON.stringify(baseUrl)), 'profile.ts')
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
 }
 const api = await loadApi()

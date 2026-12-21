@@ -1,3 +1,4 @@
+import { authFetch } from './session.ts'
 import type { FilterOption } from '../types/filters'
 
 export interface ProductCategory {
@@ -107,7 +108,7 @@ export async function uploadProductImage(file: File, token: string): Promise<str
   const formData = new FormData()
   formData.append('image', file)
 
-  const response = await fetch(`${apiBaseUrl}/upload`, {
+  const response = await authFetch(`${apiBaseUrl}/upload`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
     body: formData,
@@ -127,7 +128,7 @@ export async function uploadProductImage(file: File, token: string): Promise<str
 }
 
 export async function createProduct(payload: CreateProductPayload, token: string): Promise<string> {
-  const response = await fetch(`${apiBaseUrl}/products`, {
+  const response = await authFetch(`${apiBaseUrl}/products`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
