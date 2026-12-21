@@ -1,16 +1,102 @@
-import { jwtSecret } from '../config/jwt';
+import { randomUUID } from 'node:crypto';
 import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
+import { generateAccessToken, generateRefreshToken, hashRefreshToken } from '../services/authTokens';
 import prisma from '../prisma';
 import { AuthRequest } from '../middleware/authMiddleware';
 
 const SALT_ROUNDS = 10;
-const JWT_EXPIRES_IN = '7d';
 
-// Генератор токена
-const generateToken = (userId: string, email: string): string => {
-  return jwt.sign({ userId, email }, jwtSecret, { expiresIn: JWT_EXPIRES_IN });
+const refreshCookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax',
+  path: '/api/auth',
+} as const;
+
+function readRefreshToken(req: Request): string | undefined {
+  const cookie = req.headers.cookie?.split(';')
+    .map(part => part.trim())
+    .find(part => part.startsWith('refreshToken='));
+  const token = cookie?.slice('refreshToken='.length);
+  return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : undefined;
+}
+
+function prepareSession() {
+  const { token, refreshTokenHash, expiresAt } = generateRefreshToken();
+  return {
+    refreshToken: token,
+    data: { id: randomUUID(), refreshTokenHash, expiresAt },
+  };
+}
+
+function issueTokens(res: Response, userId: string, session: {
+  refreshToken: string;
+  data: { id: string; expiresAt: Date };
+}) {
+  const accessToken = generateAccessToken(userId, session.data.id);
+  res.set('Cache-Control', 'no-store');
+  res.cookie('refreshToken', session.refreshToken, {
+    ...refreshCookieOptions,
+    expires: session.data.expiresAt,
+  });
+  return accessToken;
+}
+
+export const logout = async (req: Request, res: Response): Promise<void> => {
+  res.set('Cache-Control', 'no-store');
+  const token = readRefreshToken(req);
+  if (token) {
+    try {
+      await prisma.session.updateMany({
+        where: { refreshTokenHash: hashRefreshToken(token), revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    } catch {
+      // Keep the cookie so the client can retry revocation.
+      res.status(503).json({ message: 'Не вдалося завершити сесію. Спробуйте ще раз.' });
+      return;
+    }
+  }
+  res.clearCookie('refreshToken', refreshCookieOptions);
+  res.status(204).end();
+};
+
+export const refresh = async (req: Request, res: Response): Promise<void> => {
+  res.set('Cache-Control', 'no-store');
+  const token = readRefreshToken(req);
+  const invalidSession = { message: 'Сесія недійсна або завершена. Увійдіть знову.' };
+  if (!token) {
+    res.status(401).json(invalidSession);
+    return;
+  }
+
+  try {
+    const next = generateRefreshToken();
+    // Consume the old hash atomically, keeping the original session deadline.
+    const [session] = await prisma.session.updateManyAndReturn({
+      where: {
+        refreshTokenHash: hashRefreshToken(token),
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+        user: { bannedAt: null },
+      },
+      data: { refreshTokenHash: next.refreshTokenHash },
+      select: { id: true, userId: true, expiresAt: true },
+    });
+    if (!session) {
+      // A concurrent request may already have set the replacement cookie.
+      res.status(401).json(invalidSession);
+      return;
+    }
+    const accessToken = issueTokens(res, session.userId, {
+      refreshToken: next.token,
+      data: session,
+    });
+    res.json({ token: accessToken });
+  } catch {
+    res.status(500).json({ message: 'Не вдалося оновити сесію.' });
+  }
 };
 
 // 1. Реєстрація нового студента (POST /api/auth/register)
@@ -52,10 +138,12 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
     // Створення в базі даних
+    const session = prepareSession();
     const newUser = await prisma.user.create({
       data: {
         email: cleanEmail,
         passwordHash,
+        sessions: { create: session.data },
         name: cleanName,
         telegram: telegram ? String(telegram).trim() : null,
         institute: institute ? String(institute).trim() : null,
@@ -72,7 +160,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     });
 
     // Генерація JWT
-    const token = generateToken(newUser.id, newUser.email);
+    const token = issueTokens(res, newUser.id, session);
 
     res.status(201).json({
       message: 'Реєстрація успішна',
@@ -121,7 +209,9 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     }
 
     // Генерація JWT
-    const token = generateToken(user.id, user.email);
+    const session = prepareSession();
+    await prisma.session.create({ data: { ...session.data, userId: user.id } });
+    const token = issueTokens(res, user.id, session);
 
     res.status(200).json({
       message: 'Успішний вхід',

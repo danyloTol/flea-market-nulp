@@ -1,3 +1,4 @@
+import { authFetch } from './session.ts'
 export const LPNU_INSTITUTES = [
   'ІАДР',
   'ІБІБ',
@@ -59,7 +60,7 @@ const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, 
 
 async function request(path: string, token: string, options: RequestInit = {}): Promise<Response> {
   if (!token.trim()) throw new ProfileApiError(401, 'Увійдіть, щоб продовжити.')
-  const response = await fetch(`${apiBaseUrl}${path}`, {
+  const response = await authFetch(`${apiBaseUrl}${path}`, {
     ...options,
     headers: { ...options.headers, Authorization: `Bearer ${token}` },
   })

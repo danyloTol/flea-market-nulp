@@ -15,9 +15,24 @@ FleaMarket NULP is a student marketplace for Lviv Polytechnic National Universit
 
 Sold items remain in the seller’s profile and disappear from the active catalog.
 
-### Known limitation
+## Session management (portfolio branch, after the beta)
 
-Session restoration is still being finalized. If a protected action fails after refreshing the page, sign out and sign in again.
+The client keeps a 15-minute access JWT in memory. On reload it exchanges an
+HttpOnly refresh cookie for a new JWT and loads the profile from `/api/auth/me`.
+Each refresh replaces the previous cookie without extending the original 14-day
+deadline. Signing out revokes the current session. Other devices stay signed in.
+
+### Upgrade from the beta
+
+1. Use the portfolio PostgreSQL database for `DATABASE_URL` in `server/.env`.
+   Set a private `JWT_SECRET` and keep it stable across restarts.
+2. From `server/`, run `npx prisma generate`, `npx prisma migrate deploy` and
+   `npx prisma migrate status` before starting the new server.
+3. Serve the client and API through the same origin. In production use HTTPS
+   and set `NODE_ENV=production` on the server to enable Secure cookies.
+4. Sign in again. Beta tokens have no session ID and are rejected.
+
+See [the API guide](FRONTEND_API.md) for request examples and browser checks.
 
 ## Tech stack
 
@@ -25,6 +40,12 @@ Session restoration is still being finalized. If a protected action fails after 
 - **Backend:** Node.js, Express, Prisma
 - **Database:** PostgreSQL
 - **Photo storage:** Cloudinary
+
+## Server checks
+
+Run `npm test` from `server/` with Node.js 24 or newer and installed dependencies.
+This builds the server and tests the Express routes with in-memory persistence.
+It does not apply migrations or exercise PostgreSQL concurrency.
 
 ## Frontend checks
 
@@ -46,6 +67,7 @@ the backend is not required. Chrome or Edge must be installed, or its executable
 path supplied through `CHROME_BIN`.
 
 Local `/api` requests are proxied to `http://127.0.0.1:5000`; `API_PORT` can override
-the backend port. For a separate deployment API, set `VITE_API_BASE_URL` as shown
-in `client/.env.example`. Existing Vercel rewrites cover the API and SPA routes,
+the backend port. Leave `VITE_API_BASE_URL` empty for the same-origin proxy.
+A cross-origin URL alone does not configure credentialed CORS or cookie delivery.
+Existing Vercel rewrites cover the API and SPA routes,
 including direct navigation and refresh at `/catalog`.

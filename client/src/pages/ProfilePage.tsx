@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   CalendarDays,
   GraduationCap,
@@ -733,18 +733,8 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
 }
 
 export default function ProfilePage() {
-  const { token, logout, signIn } = useAuth()
-  const updateUser = useCallback((profile: CurrentProfile) => {
-    if (!token) return
-    try {
-      signIn(token, {
-        id: profile.id,
-        name: profile.name,
-        ...(profile.role ? { role: profile.role } : {}),
-      })
-    } catch { /* Profile data remains available if its cache cannot be saved. */ }
-  }, [token, signIn])
+  const { token, forgetSession, updateUser } = useAuth()
   return token
-    ? <AuthenticatedProfile key={token} token={token} onUnauthorized={logout} onProfileLoaded={updateUser} />
+    ? <AuthenticatedProfile key={token} token={token} onUnauthorized={forgetSession} onProfileLoaded={updateUser} />
     : <LoginRequired />
 }

@@ -10,11 +10,6 @@ export interface AuthRequest extends Request {
   userRole?: Role;
 }
 
-interface JwtPayload {
-  userId: string;
-  email: string;
-}
-
 export const authenticateToken = async (
   req: AuthRequest,
   res: Response,
@@ -30,24 +25,40 @@ export const authenticateToken = async (
     return;
   }
 
+  let decoded: jwt.JwtPayload | string;
   try {
-    const decoded = jwt.verify(token, jwtSecret) as JwtPayload;
+    decoded = jwt.verify(token, jwtSecret, { algorithms: ['HS256'] });
+  } catch {
+    res.status(401).json({ message: 'Недійсний або прострочений токен' });
+    return;
+  }
 
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
+  if (typeof decoded === 'string' || typeof decoded.exp !== 'number' ||
+      typeof decoded.userId !== 'string' || !decoded.userId ||
+      typeof decoded.sessionId !== 'string' || !decoded.sessionId) {
+    res.status(401).json({ message: 'Недійсний токен' });
+    return;
+  }
+
+  try {
+    const session = await prisma.session.findFirst({
+      where: {
+        id: decoded.sessionId,
+        userId: decoded.userId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
       select: {
-        id: true,
-        email: true,
-        role: true,
-        bannedAt: true,
+        user: { select: { id: true, email: true, role: true, bannedAt: true } },
       },
     });
 
-    if (!user) {
-      res.status(401).json({ message: 'Акаунт не знайдено або видалено' });
+    if (!session) {
+      res.status(401).json({ message: 'Сесія недійсна або завершена' });
       return;
     }
 
+    const { user } = session;
     if (user.bannedAt) {
       res.status(403).json({ message: 'Ваш акаунт заблоковано модератором' });
       return;
@@ -56,10 +67,11 @@ export const authenticateToken = async (
     req.userId = user.id;
     req.userEmail = user.email;
     req.userRole = user.role;
-    next();
-  } catch (error) {
-    res.status(403).json({ message: 'Недійсний або прострочений токен' });
+  } catch {
+    res.status(503).json({ message: 'Не вдалося перевірити сесію' });
+    return;
   }
+  next();
 };
 
 export const requireModerator = (

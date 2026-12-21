@@ -14,7 +14,7 @@ test('/mine is registered before /:id and requires a valid JWT', async (t) => {
   const paths = app.router.stack.filter((layer) => layer.route).map((layer) => layer.route.path)
   assert.ok(paths.indexOf('/mine') < paths.indexOf('/:id'))
   assert.equal((await fetch(`${app.url}/api/products/mine`)).status, 401)
-  assert.equal((await fetch(`${app.url}/api/products/mine`, { headers: { Authorization: 'Bearer invalid' } })).status, 403)
+  assert.equal((await fetch(`${app.url}/api/products/mine`, { headers: { Authorization: 'Bearer invalid' } })).status, 401)
   assert.equal(app.state.calls.length, 0)
 })
 

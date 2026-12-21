@@ -2,6 +2,30 @@
 
 Запусти `npm run dev` окремо в `server/` та `client/`. У браузері відкрий адресу з термінала Vite. Запити з відносним шляхом `/api` Vite передає в Express на порту 5000. Для розгорнутого клієнта налаштуй на хостингу проксі з таким самим шляхом.
 
+## Авторизація та відновлення сесії
+
+Використовуй один домен для клієнта й проксі `/api`. Браузер сам надсилає cookie
+`refreshToken` для шляху `/api/auth`. Вона має атрибути `HttpOnly`, `SameSite=Lax`
+і, за умови `NODE_ENV=production`, `Secure`. Запити входу, реєстрації, оновлення
+та виходу використовують `credentials: 'include'`.
+
+| Маршрут | Що передати | Результат |
+| --- | --- | --- |
+| `POST /api/auth/register` | JSON із `name`, `email` і `password` | 201, `user`, `token` і cookie. Для зайнятої адреси — 409. |
+| `POST /api/auth/login` | JSON із `email` і `password` | 200, `user`, `token` і cookie. Неправильні дані — 401, блокування — 403. |
+| `POST /api/auth/refresh` | Cookie, без тіла | 200, `{"token":"<jwt>"}` і нова cookie. Недійсна сесія — 401. |
+| `GET /api/auth/me` | Bearer JWT | 200 і профіль користувача з актуальною роллю. |
+| `POST /api/auth/logout` | Cookie, без тіла | 204 без JSON. Сервер відкликає поточну сесію й очищає cookie. У разі 503 повтори вихід. |
+
+Клієнт тримає JWT у пам’яті протягом роботи сторінки. Після перезавантаження
+викликає `refresh`, а потім `me`. Запис у БД містить хеш refresh-токена.
+Кожне оновлення замінює хеш і зберігає кінцевий строк сесії — 14 днів від входу.
+
+JWT діє 15 хвилин. Для захищених дій використовуй `authFetch` із
+`client/src/api/session.ts`. Після 401 клієнт спільно оновлює токен для паралельних
+запитів і повторює кожен щонайбільше один раз у межах тієї самої сесії.
+Відповідь 403 не запускає оновлення. Якщо `refresh` повернув 401, потрібен новий вхід.
+
 ## Приклади запитів і відповідей
 
 Приклади відповідей скорочено до полів, потрібних клієнту. Ідентифікатори та токен умовні. JSON надсилай із `Content-Type: application/json`.
@@ -9,7 +33,7 @@
 | Дія | Запит | Успішна відповідь |
 | --- | --- | --- |
 | Вхід | `POST /api/auth/login` з `{"email":"student@example.org","password":"<password>"}` | 200 · `{"message":"Успішний вхід","token":"<jwt>","user":{"id":"u1","name":"Олена"}}` |
-| Фото | `POST /api/upload` з FormData, одне поле `image` типу File, до 5 МіБ | 200 · `{"url":"https://res.cloudinary.com/example/image/upload/book.jpg","publicId":"fleamarket-nulp/book"}` |
+| Фото | `POST /api/upload` з Bearer-токеном і FormData, поле `image` типу File, менше 5 МіБ | 200 · `{"url":"https://res.cloudinary.com/example/image/upload/book.jpg","publicId":"fleamarket-nulp/book"}` |
 | Створення | `POST /api/products` з Bearer-токеном та `{"title":"Підручник","description":"Лінійна алгебра","location":"ГУК","price":80,"categoryId":"c1","images":["https://res.cloudinary.com/example/image/upload/book.jpg"]}` | 201 · `{"message":"Оголошення успішно створено","product":{"id":"p1","categoryId":"c1","status":"ACTIVE"}}` |
 | Каталог | `GET /api/products?page=1&limit=1` | 200 · `{"data":[{"id":"p1","title":"Підручник","category":{"id":"c1","slug":"textbooks"}}],"pagination":{"page":1,"limit":1,"total":1,"totalPages":1}}` |
 | Деталі | `GET /api/products/p1`, підстав фактичний `data[0].id` з каталогу | 200 · `{"id":"p1","title":"Підручник","price":80,"user":{"id":"u1","name":"Олена"}}`. Для відсутнього ID — 404. |
@@ -22,12 +46,23 @@
 ```js
 const body = new FormData();
 body.append('image', file); // file з input.files
-const uploaded = await fetch('/api/upload', { method: 'POST', body });
+// authFetch імпортуй із модуля session, token отримай з useAuth().
+const uploaded = await authFetch('/api/upload', {
+  method: 'POST', body, headers: { Authorization: `Bearer ${token}` },
+});
 if (!uploaded.ok) throw new Error('Не вдалося завантажити фото');
 const { url } = await uploaded.json();
 ```
 
 ## Перевірка в браузері
+
+1. Увійди в тестовий акаунт і відкрий профіль. У DevTools → Application → Cookies
+   перевір наявність `refreshToken` з позначкою HttpOnly. У Local Storage не має бути JWT.
+2. Онови сторінку. У Network перевір успішні `POST /api/auth/refresh` і `GET /api/auth/me`.
+3. Вийди з акаунта. Перевір код 204, видалення cookie й гостьовий стан після F5.
+   За відсутності cookie відповідь 401 на початковий `refresh` очікувана.
+
+### Перевірка публічного каталогу
 
 Виконай у консолі на сторінці Vite. У тестовому каталозі має бути хоча б одне активне оголошення.
 

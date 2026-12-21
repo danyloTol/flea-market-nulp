@@ -1,3 +1,5 @@
+import { withAuthLock } from '../api/session';
+import { apiBaseUrl } from '../api/products';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -23,7 +25,6 @@ interface FormErrors {
 
 interface AuthApiResponse {
   token?: string;
-  accessToken?: string;
   message?: string;
   user?: {
     id?: string;
@@ -101,29 +102,6 @@ export default function AuthPage() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleFallbackAuth = (): { token: string; userName: string } => {
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (mode === 'login' && password === 'wrong') {
-      throw new Error('Невірний пароль');
-    }
-
-    if (mode === 'register' && normalizedEmail === 'taken@lpnu.ua') {
-      throw new Error('Email вже зайнятий');
-    }
-
-    const fallbackName =
-      mode === 'register'
-        ? name.trim()
-        : normalizedEmail.split('@')[0] || 'Студент НУЛП';
-
-    const mockJwt = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${btoa(
-      unescape(encodeURIComponent(JSON.stringify({ email: normalizedEmail, exp: Date.now() + 86400000 }))),
-    )}.fmn_signature`;
-
-    return { token: mockJwt, userName: fallbackName };
-  };
-
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setServerError(null);
@@ -133,82 +111,25 @@ export default function AuthPage() {
     setIsSubmitting(true);
 
     try {
-      const endpoint =
-        mode === 'login' ? '/api/auth/login' : '/api/auth/register';
-
-      const payload =
-        mode === 'login'
-          ? { email: email.trim(), password }
-          : { name: name.trim(), email: email.trim(), password };
-
-      let token = '';
-      let userName = '';
-      let avatarUrl: string | undefined;
-
-      let userId: string | undefined;
-      let userRole: 'USER' | 'MODERATOR' | undefined;
-
-      try {
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-
-        const contentType = response.headers.get('content-type') ?? '';
-
-        if (contentType.includes('application/json')) {
-          const data: AuthApiResponse = await response.json();
-
-          if (!response.ok) {
-            if (response.status === 401) {
-              throw new Error(data.message || 'Невірний email або пароль');
-            }
-            if (response.status === 409) {
-              throw new Error(data.message || 'Email вже зайнятий');
-            }
-            throw new Error(data.message || 'Помилка авторизації. Спробуйте ще раз.');
-          }
-
-          token = data.token || data.accessToken || '';
-          userName =
-            data.user?.name ||
-            (mode === 'register' ? name.trim() : email.trim().split('@')[0]);
-          avatarUrl = data.user?.avatarUrl;
-          userId = data.user?.id;
-          userRole = data.user?.role;
-        } else {
-          // Якщо бекенд ще не підключений і Vite повернув HTML або 404
-          const fallback = handleFallbackAuth();
-          token = fallback.token;
-          userName = fallback.userName;
-        }
-      } catch (networkOrServerError) {
-        // Якщо це бізнес-помилка від бекенду — прокидаємо її далі
-        if (
-          networkOrServerError instanceof Error &&
-          networkOrServerError.message !== 'Failed to fetch'
-        ) {
-          throw networkOrServerError;
-        }
-
-        // Якщо сервер недоступний локально — використовуємо локальну сесію
-        const fallback = handleFallbackAuth();
-        token = fallback.token;
-        userName = fallback.userName;
+      const payload = mode === 'login'
+        ? { email: email.trim(), password }
+        : { name: name.trim(), email: email.trim(), password };
+      const response = await withAuthLock(() => fetch(apiBaseUrl + '/auth/' + mode, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }));
+      const data: AuthApiResponse | null = await response.json().catch(() => null);
+      if (!response.ok || !data?.token || !data.user?.id || !data.user.name) {
+        throw new Error(data?.message || 'Не вдалося підтвердити вхід. Спробуйте ще раз.');
       }
-
-      if (!token) {
-        throw new Error('Сервер не повернув токен доступу');
-      }
-
-      signIn(token, {
-        ...(userId ? { id: userId } : {}),
-        name: userName,
-        ...(avatarUrl ? { avatarUrl } : {}),
-        ...(userRole ? { role: userRole } : {}),
+      signIn(data.token, {
+        id: data.user.id,
+        name: data.user.name,
+        avatarUrl: data.user.avatarUrl,
+        role: data.user.role,
       });
-      navigate(redirectAfterLogin, { replace: true });
     } catch (err) {
       const message =
         err instanceof Error

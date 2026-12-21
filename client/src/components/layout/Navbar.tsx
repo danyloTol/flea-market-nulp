@@ -168,8 +168,13 @@ export default function Navbar() {
   }, [])
 
   const closeMenu = () => setMenuOpen(false)
-  const handleLogout = () => {
-    logout()
+  const handleLogout = async () => {
+    try {
+      await logout()
+    } catch {
+      window.alert('Не вдалося вийти з акаунта. Перевірте з’єднання та повторіть спробу.')
+      return
+    }
     closeMenu()
     navigate('/', { replace: true })
   }

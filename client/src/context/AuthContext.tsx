@@ -1,3 +1,5 @@
+import { forgetSession, logoutSession, refreshAccess, startSession } from '../api/session'
+import { getCurrentProfile } from '../api/profile'
 import {
   createContext,
   useCallback,
@@ -9,10 +11,6 @@ import {
 } from 'react'
 
 export type UserRole = 'USER' | 'MODERATOR'
-
-/** Key shared with the future login implementation. */
-export const AUTH_TOKEN_KEY = 'token'
-const AUTH_USER_KEY = 'fmn:auth-user'
 
 export type AuthUser = {
   id?: string
@@ -31,107 +29,67 @@ type AuthContextValue = {
   user: AuthUser | null
   isAuthenticated: boolean
   signIn: (token: string, user: AuthUser) => void
-  logout: () => void
+  logout: () => Promise<void>
+  forgetSession: () => void
+  updateUser: (user: AuthUser) => void
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
-function readStoredSession(): AuthSession | null {
-  if (typeof window === 'undefined') return null
-
-  try {
-    const token = localStorage.getItem(AUTH_TOKEN_KEY)
-    const storedUser = localStorage.getItem(AUTH_USER_KEY)
-    if (!token?.trim()) return null
-    if (!storedUser) return { token, user: null }
-
-    let parsed: unknown
-    try { parsed = JSON.parse(storedUser) } catch { return { token, user: null } }
-    if (!parsed || typeof parsed !== 'object') return { token, user: null }
-
-    const record = parsed as Record<string, unknown>
-    if (typeof record.name !== 'string' || !record.name.trim()) return { token, user: null }
-
-    const role: UserRole | undefined = record.role === 'MODERATOR' || record.role === 'USER' ? record.role : undefined
-
-    return {
-      token,
-      user: {
-        ...(typeof record.id === 'string' && record.id ? { id: record.id } : {}),
-      name: record.name.trim(),
-      ...(typeof record.avatarUrl === 'string' && record.avatarUrl.trim()
-        ? { avatarUrl: record.avatarUrl }
-        : {}),
-      ...(role ? { role } : {}),
-    },
-  }
-  } catch {
-    return null
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<AuthSession | null>(readStoredSession)
+  const [session, setSession] = useState<AuthSession | null>(null)
+  const [pending, setPending] = useState(true)
+  const [failed, setFailed] = useState(false)
 
-  const signIn = useCallback((token: string, user: AuthUser) => {
-    const name = user.name.trim()
-    if (!token.trim() || !name) {
-      throw new Error('Для входу потрібні токен та ім’я користувача')
-    }
-
-    const nextSession: AuthSession = {
-      token,
-      user: {
-        ...(user.id ? { id: user.id } : {}),
-        name,
-        ...(user.avatarUrl ? { avatarUrl: user.avatarUrl } : {}),
-        ...(user.role ? { role: user.role } : {}),
-      },
-    }
-
-    localStorage.setItem(AUTH_TOKEN_KEY, token)
-    localStorage.setItem(AUTH_USER_KEY, JSON.stringify(nextSession.user))
-    setSession(nextSession)
+  const signIn = useCallback((token: string, user: AuthUser, notify = true) => {
+    startSession(token, () => setSession(null), notify)
+    setSession({ token, user })
+    setFailed(false)
   }, [])
 
-  const logout = useCallback(() => {
-    try {
-      localStorage.removeItem(AUTH_TOKEN_KEY)
-      localStorage.removeItem(AUTH_USER_KEY)
-    } catch {
-      // End the in-memory session even when browser storage is unavailable.
-    } finally {
-      setSession(null)
-    }
+  const updateUser = useCallback((user: AuthUser) => {
+    setSession(current => current && current.user?.id === user.id ? { ...current, user } : current)
   }, [])
 
   useEffect(() => {
-    const syncSession = (event: StorageEvent) => {
-      if (
-        event.key === null ||
-        event.key === AUTH_TOKEN_KEY ||
-        event.key === AUTH_USER_KEY
-      ) {
-        setSession(readStoredSession())
+    try {
+      localStorage.removeItem('token')
+      localStorage.removeItem('fmn:auth-user')
+    } catch { /* Browser storage is optional. */ }
+
+    const controller = new AbortController()
+    const { signal } = controller
+    async function restore() {
+      try {
+        const token = await refreshAccess()
+        if (!token || signal.aborted) return
+        const profile = await getCurrentProfile(token, AbortSignal.any([signal, AbortSignal.timeout(15000)]))
+        if (!signal.aborted) signIn(token, { id: profile.id, name: profile.name, role: profile.role }, false)
+      } catch {
+        if (!signal.aborted) setFailed(true)
+      } finally {
+        if (!signal.aborted) setPending(false)
       }
     }
+    void restore()
+    return () => controller.abort()
+  }, [signIn])
 
-    window.addEventListener('storage', syncSession)
-    return () => window.removeEventListener('storage', syncSession)
-  }, [])
+  const value = useMemo<AuthContextValue>(() => ({
+    token: session?.token ?? null,
+    user: session?.user ?? null,
+    isAuthenticated: session !== null,
+    signIn, updateUser, forgetSession, logout: logoutSession,
+  }), [session, signIn, updateUser])
 
-  const value = useMemo<AuthContextValue>(
-    () => ({
-      token: session?.token ?? null,
-      user: session?.user ?? null,
-      isAuthenticated: session !== null,
-      signIn,
-      logout,
-    }),
-    [session, signIn, logout],
-  )
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  if (pending) return <p role="status" className="p-6 text-center">Перевіряємо сесію…</p>
+  return <AuthContext.Provider value={value}>
+    {failed && <div role="alert" className="bg-amber-100 p-3 text-center text-amber-950">
+      Не вдалося відновити сесію.{' '}
+      <button className="underline" onClick={() => window.location.reload()}>Спробувати ще раз</button>
+    </div>}
+    {children}
+  </AuthContext.Provider>
 }
 
 export function useAuth(): AuthContextValue {
