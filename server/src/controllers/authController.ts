@@ -1,17 +1,32 @@
-import { jwtSecret } from '../config/jwt';
+import { randomUUID } from 'node:crypto';
 import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
+import { generateAccessToken, generateRefreshToken } from '../services/authTokens';
 import prisma from '../prisma';
 import { AuthRequest } from '../middleware/authMiddleware';
 
 const SALT_ROUNDS = 10;
-const JWT_EXPIRES_IN = '7d';
 
-// Генератор токена
-const generateToken = (userId: string, email: string): string => {
-  return jwt.sign({ userId, email }, jwtSecret, { expiresIn: JWT_EXPIRES_IN });
-};
+function prepareSession() {
+  const { token, refreshTokenHash, expiresAt } = generateRefreshToken();
+  return {
+    refreshToken: token,
+    data: { id: randomUUID(), refreshTokenHash, expiresAt },
+  };
+}
+
+function issueTokens(res: Response, userId: string, session: ReturnType<typeof prepareSession>) {
+  const accessToken = generateAccessToken(userId, session.data.id);
+  res.set('Cache-Control', 'no-store');
+  res.cookie('refreshToken', session.refreshToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/api/auth',
+    expires: session.data.expiresAt,
+  });
+  return accessToken;
+}
 
 // 1. Реєстрація нового студента (POST /api/auth/register)
 export const register = async (req: Request, res: Response): Promise<void> => {
@@ -52,10 +67,12 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
     // Створення в базі даних
+    const session = prepareSession();
     const newUser = await prisma.user.create({
       data: {
         email: cleanEmail,
         passwordHash,
+        sessions: { create: session.data },
         name: cleanName,
         telegram: telegram ? String(telegram).trim() : null,
         institute: institute ? String(institute).trim() : null,
@@ -72,7 +89,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     });
 
     // Генерація JWT
-    const token = generateToken(newUser.id, newUser.email);
+    const token = issueTokens(res, newUser.id, session);
 
     res.status(201).json({
       message: 'Реєстрація успішна',
@@ -121,7 +138,9 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     }
 
     // Генерація JWT
-    const token = generateToken(user.id, user.email);
+    const session = prepareSession();
+    await prisma.session.create({ data: { ...session.data, userId: user.id } });
+    const token = issueTokens(res, user.id, session);
 
     res.status(200).json({
       message: 'Успішний вхід',
