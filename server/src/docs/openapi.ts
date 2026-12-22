@@ -8,8 +8,8 @@ export const openApi = {
   openapi: '3.0.3',
   info: {
     title: 'FleaMarket NULP API',
-    version: '1.0.0-draft',
-    description: 'HTTP API for the Lviv Polytechnic student marketplace. Documentation in progress.',
+    version: '1.0.0',
+    description: 'HTTP API for the Lviv Polytechnic student marketplace. Try it out sends real requests to this server. Use test accounts and disposable listings.',
   },
   servers: [{ url: '/api' }],
   tags: [

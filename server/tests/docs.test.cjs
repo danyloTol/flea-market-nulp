@@ -32,6 +32,37 @@ test('Swagger UI serves local assets and the OpenAPI health operation', async t 
 
 const { openApi } = require('../dist/docs/openapi')
 
+test('OpenAPI matches Express operations and declares unique IDs and path parameters', () => {
+  const expected = ['get /health']
+  const routers = {
+    auth: 'auth', products: 'product', categories: 'category',
+    upload: 'upload', moderation: 'moderation',
+  }
+  for (const [prefix, moduleName] of Object.entries(routers)) {
+    const router = require('../dist/routes/' + moduleName + 'Routes').default
+    for (const { route } of router.stack) {
+      if (!route) continue
+      const path = route.path.replace(/:(\w+)/g, '{$1}').replace(/\/$/, '')
+      for (const method of Object.keys(route.methods)) expected.push(method + ' /' + prefix + path)
+    }
+  }
+
+  const actual = []
+  const ids = new Set()
+  for (const [path, operations] of Object.entries(openApi.paths)) {
+    const names = Array.from(path.matchAll(/\{(\w+)\}/g), match => match[1])
+    for (const [method, op] of Object.entries(operations)) {
+      actual.push(method + ' ' + path)
+      assert.ok(op.operationId && !ids.has(op.operationId), op.operationId)
+      ids.add(op.operationId)
+      const params = (op.parameters ?? []).filter(p => p.in === 'path')
+      assert.deepEqual(params.map(p => p.name).sort(), [...names].sort(), path)
+      assert.ok(params.every(p => p.required), path)
+    }
+  }
+  assert.deepEqual(actual.sort(), expected.sort())
+})
+
 test('OpenAPI references resolve to existing local components', () => {
   function visit(value) {
     if (!value || typeof value !== 'object') return
