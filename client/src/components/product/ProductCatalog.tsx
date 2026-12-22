@@ -144,7 +144,6 @@ export default function ProductCatalog({ title }: { title: string }) {
   return (
     <div className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       <div className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
-        {/* Бічна панель фільтрації */}
         <FilterSidebar
           filters={filters}
           onChange={changeFilters}
@@ -152,7 +151,6 @@ export default function ProductCatalog({ title }: { title: string }) {
           locations={options?.locations ?? [{ id: 'all', label: 'Будь-який корпус або гуртожиток' }]}
         />
 
-        {/* Сітка товарів */}
         <section className="min-w-0 flex-1" aria-busy={!hasError && isLoading}>
           <div className="mb-6">
             <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-slate-100">

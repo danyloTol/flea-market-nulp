@@ -148,7 +148,6 @@ function ThemeToggleButton({ className = '' }: { className?: string }) {
   )
 }
 
-/** FMN-28 — Navbar reads the shared session; no separate BrowserRouter. */
 export default function Navbar() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()

@@ -1,4 +1,3 @@
-// Тимчасові демонстраційні дані до підключення API товарів.
 export interface ProductImage {
   url: string
   alt: string

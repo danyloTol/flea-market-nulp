@@ -3,7 +3,7 @@ import { type CategoryId, type LocationId } from '../types/filters';
 export interface Product {
   id: string;
   title: string;
-  price: number; // 0 = безкоштовно
+  price: number; // Zero means the item is free.
   category: Exclude<CategoryId, 'all'>;
   categoryLabel: string;
   location: Exclude<LocationId, 'all'>;

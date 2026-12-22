@@ -8,7 +8,6 @@ export const uploadImage = async (req: Request, res: Response): Promise<void> =>
       return;
     }
 
-    // Перевірка формату файлу (тільки зображення)
     const { buffer, mimetype } = req.file;
     const jpeg = mimetype === 'image/jpeg' && buffer.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
     const png = mimetype === 'image/png' && buffer.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'));
@@ -21,13 +20,12 @@ export const uploadImage = async (req: Request, res: Response): Promise<void> =>
       return;
     }
 
-    // Завантаження файлу через потік прямо в Cloudinary
     const uploadStream = cloudinary.uploader.upload_stream(
       {
         asset_folder: process.env.CLOUDINARY_FOLDER?.trim() || 'flea-market-portfolio',
         transformation: [
-          { width: 1200, height: 1200, crop: 'limit' }, // оптимізація розміру
-          { quality: 'auto' }, // автокомпресія якості
+          { width: 1200, height: 1200, crop: 'limit' },
+          { quality: 'auto' },
         ],
       },
       (error, result) => {
@@ -37,7 +35,6 @@ export const uploadImage = async (req: Request, res: Response): Promise<void> =>
           return;
         }
 
-        // Повертаємо готове посилання на картинку
         res.status(200).json({
           url: result.secure_url,
           publicId: result.public_id,
@@ -45,7 +42,6 @@ export const uploadImage = async (req: Request, res: Response): Promise<void> =>
       }
     );
 
-    // Відправляємо буфер файлу в потік
     uploadStream.end(req.file.buffer);
   } catch (error) {
     console.error('Помилка обробника uploadImage:', error);

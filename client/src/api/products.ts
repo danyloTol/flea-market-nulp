@@ -70,8 +70,7 @@ export async function getProducts(
   return response.json()
 }
 
-// The API has no category/location dictionaries. Read every unfiltered page so
-// options use real category UUIDs and location strings, including later pages.
+// Scan all pages so filters include categories and locations found only on later pages.
 export async function getCatalogOptions(signal?: AbortSignal): Promise<CatalogOptions> {
   const categories = new Map<string, FilterOption>()
   const locations = new Set<string>()

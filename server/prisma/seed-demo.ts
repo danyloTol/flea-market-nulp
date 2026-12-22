@@ -6,16 +6,15 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('🌱 Початок наповнення бази даних (Seeding)...');
 
-  // 1. Очищення старих даних перед наповненням (щоб не плодити дублікати)
+  // Destructive: run only against a disposable demo database. This also deletes user sessions.
   await prisma.product.deleteMany();
   await prisma.category.deleteMany();
   await prisma.user.deleteMany();
 
-  // 2. Створення тестового студента-продавця
   const testUser = await prisma.user.create({
     data: {
       email: 'student@lpnu.ua',
-      passwordHash: '$2b$10$epd2hH2eP8qN5dG3.j5N6eH0xU6u9/N6o7kY7kY7kY7kY7kY7kY7k', // тестовий хеш
+      passwordHash: '$2b$10$epd2hH2eP8qN5dG3.j5N6eH0xU6u9/N6o7kY7kY7kY7kY7kY7kY7k', // Placeholder hash for the demo account.
       name: 'Остап Політехнік',
       telegram: '@ostap_lpnu',
       institute: 'ІКНІ',
@@ -24,12 +23,10 @@ async function main() {
 
   console.log(`👤 Створено тестового користувача: ${testUser.name}`);
 
-  // 3. Створення базових категорій
   const categories = await seedCategories(prisma);
 
   console.log(`📁 Створено ${categories.length} категорій`);
 
-  // Мапа категорій для швидкого доступу
   const catMap = {
     textbooks: categories.find((c) => c.slug === 'textbooks')!.id,
     dorm: categories.find((c) => c.slug === 'dorm')!.id,
@@ -38,7 +35,6 @@ async function main() {
     free: categories.find((c) => c.slug === 'free')!.id,
   };
 
-  // 4. Створення 10 реалістичних товарів Політеху
   const productsData = [
     {
       title: 'Методичка з вищої математики (1 курс, ІКНІ)',

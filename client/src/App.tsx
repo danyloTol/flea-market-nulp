@@ -20,17 +20,13 @@ function App() {
             <Navbar />
             <main className="w-full flex-1">
               <Routes>
-                {/* Головна сторінка з каталогом та фільтрами */}
                 <Route path="/" element={<HomePage />} />
                 <Route path="/catalog" element={<CatalogPage />} />
-                {/* Деталі товару */}
                 <Route path="/product/:id" element={<ProductDetailPage />} />
                 <Route path="/login" element={<AuthPage />} />
                 <Route path="/create" element={<CreateListingPage />} />
-                {/* Профіль користувача */}
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/moderation" element={<ModerationPage />} />
-                {/* Всі інші неіснуючі адреси */}
                 <Route
                   path="*"
                   element={

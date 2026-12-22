@@ -99,12 +99,10 @@ export const refresh = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-// 1. Реєстрація нового студента (POST /api/auth/register)
 export const register = async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, password, name, telegram, institute } = req.body;
 
-    // Валідація обов'язкових полів
     if (!email || !password || !name) {
       res.status(400).json({
         message: "Обов'язкові поля: email, password, name",
@@ -122,7 +120,6 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    // Перевірка унікальності email
     const existingUser = await prisma.user.findUnique({
       where: { email: cleanEmail },
     });
@@ -134,10 +131,8 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    // Хешування пароля
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
-    // Створення в базі даних
     const session = prepareSession();
     const newUser = await prisma.user.create({
       data: {
@@ -159,7 +154,6 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       },
     });
 
-    // Генерація JWT
     const token = issueTokens(res, newUser.id, session);
 
     res.status(201).json({
@@ -173,7 +167,6 @@ export const register = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-// 2. Вхід користувача (POST /api/auth/login)
 export const login = async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, password } = req.body;
@@ -185,7 +178,6 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
     const cleanEmail = String(email).trim().toLowerCase();
 
-    // Пошук користувача
     const user = await prisma.user.findUnique({
       where: { email: cleanEmail },
     });
@@ -195,7 +187,6 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    // Перевірка пароля
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
 
     if (!isPasswordValid) {
@@ -208,7 +199,6 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    // Генерація JWT
     const session = prepareSession();
     await prisma.session.create({ data: { ...session.data, userId: user.id } });
     const token = issueTokens(res, user.id, session);
@@ -231,7 +221,6 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-// 3. Отримання поточного профілю за токеном (GET /api/auth/me)
 export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!req.userId) {

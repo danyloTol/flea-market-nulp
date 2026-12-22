@@ -684,8 +684,7 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
       if (error instanceof ProfileApiError && error.status === 401) onUnauthorized()
       else {
         setActionError(error instanceof ProfileApiError ? error.message : 'Не вдалося виконати дію. Спробуйте ще раз.')
-        // A 403 can mean either lost ownership or an expired JWT. Check /me
-        // rather than treating a forbidden operation as a successful mutation.
+        // Recheck the profile because a 403 can indicate either a ban or lost ownership.
         if (error instanceof ProfileApiError && error.status === 403) setRetryProfile((value) => value + 1)
       }
     } finally {
