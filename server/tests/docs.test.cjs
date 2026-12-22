@@ -29,3 +29,29 @@ test('Swagger UI serves local assets and the OpenAPI health operation', async t 
     if (asset === 'swagger-ui-init.js') assert.ok(text.includes('getHealth'))
   }
 })
+
+const { openApi } = require('../dist/docs/openapi')
+
+test('OpenAPI references resolve to existing local components', () => {
+  function visit(value) {
+    if (!value || typeof value !== 'object') return
+    if (value.$ref) {
+      assert.match(value.$ref, /^#\/components\//)
+      const target = value.$ref.slice(2).split('/').reduce((node, key) => node?.[key], openApi)
+      assert.ok(target, value.$ref)
+    }
+    for (const field of Object.values(value)) visit(field)
+  }
+  visit(openApi)
+  assert.equal(openApi.paths['/health'].get.responses[200].content['application/json'].schema.$ref,
+    '#/components/schemas/Health')
+})
+
+test('response models distinguish seller details and exclude internal secrets', () => {
+  const { schemas } = openApi.components
+  assert.equal(schemas.Seller.properties.email, undefined)
+  assert.equal(schemas.SellerDetails.properties.email.format, 'email')
+  assert.equal(schemas.User.properties.createdAt, undefined)
+  assert.equal(schemas.Profile.properties.createdAt.format, 'date-time')
+  assert.doesNotMatch(JSON.stringify(schemas), /passwordHash|refreshTokenHash/)
+})

@@ -1,3 +1,6 @@
+import { jsonResponse, responses } from './responses';
+import { schemaRef, schemas } from './schemas';
+
 export const openApi = {
   openapi: '3.0.3',
   info: {
@@ -6,6 +9,15 @@ export const openApi = {
     description: 'HTTP API for the Lviv Polytechnic student marketplace. Documentation in progress.',
   },
   servers: [{ url: '/api' }],
+  tags: [
+    { name: 'Health', description: 'API availability' },
+    { name: 'Auth', description: 'Accounts and sessions' },
+    { name: 'Products', description: 'Public catalog and listing management' },
+    { name: 'Categories', description: 'Listing categories' },
+    { name: 'Upload', description: 'Listing photos' },
+    { name: 'Moderation', description: 'Account management for moderators' },
+  ],
+  components: { schemas, responses },
   paths: {
     '/health': {
       get: {
@@ -14,21 +26,7 @@ export const openApi = {
         summary: 'Check whether the API server is responding',
         description: 'This endpoint does not check PostgreSQL or Cloudinary connectivity.',
         responses: {
-          '200': {
-            description: 'The Express server is running.',
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'object',
-                  required: ['status', 'message'],
-                  properties: {
-                    status: { type: 'string', enum: ['ok'] },
-                    message: { type: 'string', example: 'FleaMarket NULP Server is running!' },
-                  },
-                },
-              },
-            },
-          },
+          '200': jsonResponse('The Express server is running.', schemaRef('Health')),
         },
       },
     },
