@@ -1,23 +1,4 @@
 import { authFetch } from './session.ts'
-export const LPNU_INSTITUTES = [
-  'ІАДР',
-  'ІБІБ',
-  'ІВБІ',
-  'ІГДГ',
-  'ІГСН',
-  'ІНЕМ',
-  'ІЕСК',
-  'ІКТЕ',
-  'ІКНІ',
-  'ІКТА',
-  'ІМІТ',
-  'ІПМТ',
-  'ІППО',
-  'ІМФН',
-  'ІХХТ',
-] as const
-
-export type LpnuInstitute = (typeof LPNU_INSTITUTES)[number]
 
 export interface CurrentProfile {
   id: string
@@ -26,11 +7,6 @@ export interface CurrentProfile {
   telegram: string | null
   institute: string | null
   role?: 'USER' | 'MODERATOR'
-}
-
-export interface UpdateProfilePayload {
-  telegram: string | null
-  institute: LpnuInstitute | null
 }
 
 export type ProductStatus = 'ACTIVE' | 'SOLD'
@@ -97,22 +73,6 @@ export async function getCurrentProfile(token: string, signal?: AbortSignal): Pr
   const response = await request('/auth/me', token, { signal })
   const profile: unknown = await response.json()
   return parseCurrentProfile(profile)
-}
-
-export async function updateCurrentProfile(
-  token: string,
-  payload: UpdateProfilePayload,
-  signal?: AbortSignal,
-): Promise<CurrentProfile> {
-  const response = await request('/auth/me', token, {
-    method: 'PATCH',
-    signal,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-  const body: unknown = await response.json()
-  const rawProfile = body && typeof body === 'object' && 'user' in body ? body.user : body
-  return parseCurrentProfile(rawProfile)
 }
 
 export function isProfileProduct(value: unknown): value is ProfileProduct {
