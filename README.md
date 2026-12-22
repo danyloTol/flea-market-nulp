@@ -15,22 +15,57 @@ FleaMarket NULP is a student marketplace for Lviv Polytechnic National Universit
 
 Sold items remain in the seller’s profile and disappear from the active catalog.
 
-## Session management (portfolio branch, after the beta)
+## Local development
+
+These instructions target the portfolio branch. Use Node.js 24 or newer, npm
+and a development PostgreSQL database separate from the university deployment.
+
+1. Run `npm ci` in both `server/` and `client/`.
+2. If you do not already have `server/.env`, copy `server/.env.example` to it.
+   Configure `DATABASE_URL` and a private, stable `JWT_SECRET`. For photo uploads,
+   set the Cloudinary cloud name, API key, API secret and folder on the server.
+3. In `server/`, check the database target, then run:
+
+   ```bash
+   npx prisma generate
+   npx prisma migrate deploy
+   npx prisma migrate status
+   npx prisma db seed
+   ```
+
+4. Run `npm run dev` in each directory in separate terminals. Open the URL printed
+   by Vite. A request to `/api/health` should return `{"status":"ok","message":"FleaMarket NULP Server is running!"}`.
+
+### Choosing a seed
+
+The default `npx prisma db seed` creates missing categories and updates their names
+by slug. It does not create accounts or listings.
+
+To populate a demo catalog, verify that `DATABASE_URL` targets a development
+database. From `server/`, run:
+
+```bash
+npm run seed:demo -- --confirm-demo
+```
+
+The demo seed adds a seller, missing categories and ten sample listings in one
+transaction. It skips existing fixture IDs, preserves edited and sold listings,
+and restores deleted fixtures on the next run. Older demo rows with different
+IDs can coexist with these fixtures. Register your own account to test sign-in.
+
+The command refuses to run without confirmation or when `NODE_ENV=production`.
+It cannot detect a production database from its URL. Never point it at live data.
+
+## Session management
 
 The client keeps a 15-minute access JWT in memory. On reload it exchanges an
 HttpOnly refresh cookie for a new JWT and loads the profile from `/api/auth/me`.
 Each refresh replaces the previous cookie without extending the original 14-day
 deadline. Signing out revokes the current session. Other devices stay signed in.
 
-### Upgrade from the beta
-
-1. Use the portfolio PostgreSQL database for `DATABASE_URL` in `server/.env`.
-   Set a private `JWT_SECRET` and keep it stable across restarts.
-2. From `server/`, run `npx prisma generate`, `npx prisma migrate deploy` and
-   `npx prisma migrate status` before starting the new server.
-3. Serve the client and API through the same origin. In production use HTTPS
-   and set `NODE_ENV=production` on the server to enable Secure cookies.
-4. Sign in again. Beta tokens have no session ID and are rejected.
+Serve the client and API through the same origin. In production use HTTPS and
+set `NODE_ENV=production` on the server to enable Secure cookies. When upgrading
+from the beta, sign in again. Beta tokens have no session ID and are rejected.
 
 See [the API guide](FRONTEND_API.md) for request examples and browser checks.
 
@@ -45,7 +80,9 @@ See [the API guide](FRONTEND_API.md) for request examples and browser checks.
 
 Run `npm test` from `server/` with Node.js 24 or newer and installed dependencies.
 This builds the server and tests the Express routes with in-memory persistence.
-It does not apply migrations or exercise PostgreSQL concurrency.
+It does not apply migrations or exercise PostgreSQL concurrency. The separate
+`npm run test:seed` command requires a disposable PostgreSQL database configured
+through `TEST_DATABASE_URL`.
 
 ## Frontend checks
 
@@ -57,13 +94,13 @@ Run from `client`:
 
 ```bash
 npm run build
-npm run lint
+npm run lint -- --deny-warnings
 npm test
 npm run test:browser
 ```
 
-Browser tests use the production build and controlled API responses. Build first;
-the backend is not required. Chrome or Edge must be installed, or its executable
+Browser tests use the production build and controlled API responses. Build first.
+The backend is not required. Chrome or Edge must be installed, or its executable
 path supplied through `CHROME_BIN`.
 
 Local `/api` requests are proxied to `http://127.0.0.1:5000`; `API_PORT` can override
