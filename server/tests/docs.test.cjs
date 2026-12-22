@@ -76,3 +76,35 @@ test('Swagger distinguishes bearer access from browser-managed session cookies',
     }
   }
 })
+
+test('Catalog and owner listings expose different filters and response items', () => {
+  const { paths } = openApi
+  const catalog = paths['/products'].get
+  const mine = paths['/products/mine'].get
+  assert.equal(catalog.security, undefined)
+  assert.deepEqual(mine.parameters.map(p => p.name), ['page', 'limit'])
+  assert.deepEqual(catalog.parameters.map(p => p.name).sort(),
+    ['categoryId', 'limit', 'location', 'maxPrice', 'minPrice', 'order', 'page', 'search', 'sortBy'])
+  for (const [op, name] of [[catalog, 'CatalogProduct'], [mine, 'OwnProduct']]) {
+    const { properties } = op.responses[200].content['application/json'].schema
+    assert.equal(properties.data.items.$ref, '#/components/schemas/' + name)
+    assert.equal(properties.pagination.$ref, '#/components/schemas/Pagination')
+    assert.equal(op.parameters.find(p => p.name === 'limit').schema.maximum, 50)
+  }
+})
+
+test('Listing writes, own listings and photo uploads require bearer authentication', () => {
+  const { paths, components: { schemas } } = openApi
+  const upload = paths['/upload'].post
+  for (const op of [paths['/products'].post, paths['/products/mine'].get,
+    paths['/products/{id}'].delete, paths['/products/{id}/status'].patch, upload]) {
+    assert.deepEqual(op.security, [{ bearerAuth: [] }])
+    for (const code of [401, 403, 503]) assert.ok(op.responses[code])
+  }
+  assert.ok(paths['/products'].post.responses[201])
+  assert.equal(schemas.CreateProductRequest.properties.images.maxItems, 3)
+  const { schema } = upload.requestBody.content['multipart/form-data']
+  assert.deepEqual(schema.required, ['image'])
+  assert.equal(schema.properties.image.format, 'binary')
+  for (const code of [400, 413, 415]) assert.ok(upload.responses[code])
+})

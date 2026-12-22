@@ -1,4 +1,5 @@
 import { authPaths, securitySchemes } from './auth';
+import { productPaths } from './products';
 import { jsonResponse, responses } from './responses';
 import { schemaRef, schemas } from './schemas';
 
@@ -21,6 +22,7 @@ export const openApi = {
   components: { schemas, responses, securitySchemes },
   paths: {
     ...authPaths,
+    ...productPaths,
     '/health': {
       get: {
         operationId: 'getHealth',

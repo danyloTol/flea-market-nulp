@@ -58,6 +58,26 @@ export const schemas = {
     slug: { type: 'string', example: 'electronics' },
   }),
   ProductStatus: { type: 'string', enum: ['ACTIVE', 'SOLD'] },
+  UpdateProductStatusRequest: object({ status: ref('ProductStatus') }),
+  CreateProductRequest: {
+    type: 'object',
+    required: ['title', 'description', 'categoryId', 'location'],
+    properties: {
+      title: { type: 'string', minLength: 4, maxLength: 80, example: 'USB-C adapter' },
+      description: { type: 'string', minLength: 15, example: 'USB-C to HDMI adapter in good condition.' },
+      categoryId: id,
+      location: { type: 'string', minLength: 1, example: 'Гуртожиток №1' },
+      price: {
+        description: 'Amount in UAH from 0 to 1,000,000. Numeric strings are also accepted.',
+        default: 0,
+        oneOf: [{ type: 'number', minimum: 0, maximum: 1000000 }, { type: 'string', example: '200' }],
+      },
+      images: {
+        type: 'array', maxItems: 3, default: [],
+        items: { type: 'string', format: 'uri', pattern: '^[Hh][Tt][Tt][Pp][Ss]?://' },
+      },
+    },
+  },
   Product: object({
     id, createdAt, userId: id, categoryId: id,
     title: { type: 'string', example: 'USB-C adapter' },
