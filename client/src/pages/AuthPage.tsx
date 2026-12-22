@@ -1,5 +1,4 @@
-import { withAuthLock } from '../api/session';
-import { apiBaseUrl } from '../api/products';
+import { submitCredentials } from '../api/session';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -114,12 +113,7 @@ export default function AuthPage() {
       const payload = mode === 'login'
         ? { email: email.trim(), password }
         : { name: name.trim(), email: email.trim(), password };
-      const response = await withAuthLock(() => fetch(apiBaseUrl + '/auth/' + mode, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }));
+      const response = await submitCredentials(mode, payload);
       const data: AuthApiResponse | null = await response.json().catch(() => null);
       if (!response.ok || !data?.token || !data.user?.id || !data.user.name) {
         throw new Error(data?.message || 'Не вдалося підтвердити вхід. Спробуйте ще раз.');

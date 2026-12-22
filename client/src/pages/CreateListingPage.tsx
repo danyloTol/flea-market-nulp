@@ -13,7 +13,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiBaseUrl, createProduct, uploadProductImage, type ProductCategory } from '../api/products';
+import { createProduct, getCategories, uploadProductImage, type ProductCategory } from '../api/products';
 import type { LocationId } from '../types/filters';
 
 type ListingLocation = Exclude<LocationId, 'all'>;
@@ -83,12 +83,7 @@ export default function CreateListingPage() {
     const controller = new AbortController();
     async function loadCategories() {
       try {
-        const response = await fetch(`${apiBaseUrl}/categories`, { signal: controller.signal });
-        if (!response.ok) throw new Error();
-        const { data } = await response.json();
-        if (!Array.isArray(data) || !data.every(item =>
-          typeof item?.id === 'string' && typeof item.name === 'string'
-        )) throw new Error();
+        const data = await getCategories(controller.signal);
         if (!controller.signal.aborted) setCategories(data);
       } catch {
         if (!controller.signal.aborted) setCategoryError(true);

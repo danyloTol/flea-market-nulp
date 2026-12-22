@@ -47,8 +47,8 @@ JWT діє 15 хвилин. Для захищених дій використо�
 const body = new FormData();
 body.append('image', file); // file з input.files
 // authFetch імпортуй із модуля session, token отримай з useAuth().
-const uploaded = await authFetch('/api/upload', {
-  method: 'POST', body, headers: { Authorization: `Bearer ${token}` },
+const uploaded = await authFetch('/upload', token, {
+  method: 'POST', body,
 });
 if (!uploaded.ok) throw new Error('Не вдалося завантажити фото');
 const { url } = await uploaded.json();

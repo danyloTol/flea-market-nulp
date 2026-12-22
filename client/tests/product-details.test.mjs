@@ -1,18 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { transformWithOxc } from 'vite'
-
-async function loadModule(path, baseUrl = '') {
-  const source = await readFile(new URL(path, import.meta.url), 'utf8')
-  const { code } = await transformWithOxc(
-    source.replace('import.meta.env.VITE_API_BASE_URL', JSON.stringify(baseUrl)), path,
-  )
-  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
-}
-
-const api = await loadModule('../src/api/productDetails.ts')
-const { getSellerContact } = await loadModule('../src/utils/sellerContact.ts')
+import { loadApi } from './load-api.mjs'
+import * as api from '../src/api/productDetails.ts'
+import { getSellerContact } from '../src/utils/sellerContact.ts'
 const product = {
   id: '34343434-3434-4434-8434-343434343434',
   title: 'Ноутбук для навчання',
@@ -50,7 +40,7 @@ test('encodes ID as one path segment and forwards the abort signal', async (t) =
 })
 
 test('supports a configured API base URL without requiring catalog changes', async (t) => {
-  const remoteApi = await loadModule('../src/api/productDetails.ts', 'https://backend.example/api/')
+  const remoteApi = await loadApi('productDetails', 'https://backend.example/api/')
   t.mock.method(globalThis, 'fetch', async (url) => {
     assert.equal(url, `https://backend.example/api/products/${product.id}`)
     return Response.json(product)

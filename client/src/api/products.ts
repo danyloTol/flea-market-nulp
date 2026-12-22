@@ -1,3 +1,4 @@
+import { apiFetch } from './http.ts'
 import { authFetch } from './session.ts'
 import type { FilterOption } from '../types/filters'
 
@@ -51,7 +52,15 @@ export interface CreateProductPayload {
   images: string[]
 }
 
-export const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
+export async function getCategories(signal?: AbortSignal): Promise<ProductCategory[]> {
+  const response = await apiFetch('/categories', { signal })
+  if (!response.ok) throw new Error('Не вдалося отримати категорії')
+  const { data } = await response.json()
+  if (!Array.isArray(data) || !data.every(item =>
+    typeof item?.id === 'string' && typeof item.name === 'string' && typeof item.slug === 'string'
+  )) throw new Error('Некоректний формат категорій')
+  return data
+}
 
 export function createProductsQuery(query: ProductsQuery): string {
   const params = new URLSearchParams()
@@ -65,7 +74,7 @@ export async function getProducts(
   query: string,
   signal?: AbortSignal,
 ): Promise<ProductsResponse> {
-  const response = await fetch(`${apiBaseUrl}/products?${query}`, { signal })
+  const response = await apiFetch(`/products?${query}`, { signal })
   if (!response.ok) throw new Error('Не вдалося завантажити оголошення')
   return response.json()
 }
@@ -107,9 +116,8 @@ export async function uploadProductImage(file: File, token: string): Promise<str
   const formData = new FormData()
   formData.append('image', file)
 
-  const response = await authFetch(`${apiBaseUrl}/upload`, {
+  const response = await authFetch('/upload', token, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
     body: formData,
   }).catch(() => {
     throw new Error('Не вдалося завантажити фото. Перевірте з’єднання з сервером.')
@@ -127,10 +135,9 @@ export async function uploadProductImage(file: File, token: string): Promise<str
 }
 
 export async function createProduct(payload: CreateProductPayload, token: string): Promise<string> {
-  const response = await authFetch(`${apiBaseUrl}/products`, {
+  const response = await authFetch('/products', token, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(payload),

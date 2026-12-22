@@ -1,5 +1,4 @@
 import { authFetch } from './session.ts'
-import { apiBaseUrl } from './products'
 
 export interface ModerationUser {
   id: string
@@ -35,9 +34,7 @@ async function parseJson<T>(response: Response): Promise<T> {
 }
 
 export async function getModerationUsers(token: string): Promise<ModerationUser[]> {
-  const response = await authFetch(`${apiBaseUrl}/moderation/users`, {
-    headers: { Authorization: `Bearer ${token}` },
-  })
+  const response = await authFetch('/moderation/users', token)
   const data = await parseJson<{ users: ModerationUser[] }>(response)
   return data.users
 }
@@ -47,11 +44,10 @@ export async function setUserBan(
   userId: string,
   banned: boolean,
 ): Promise<ModerationUser> {
-  const response = await authFetch(`${apiBaseUrl}/moderation/users/${encodeURIComponent(userId)}/ban`, {
+  const response = await authFetch(`/moderation/users/${encodeURIComponent(userId)}/ban`, token, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({ banned }),
   })
@@ -60,9 +56,8 @@ export async function setUserBan(
 }
 
 export async function deleteModerationUser(token: string, userId: string): Promise<void> {
-  const response = await authFetch(`${apiBaseUrl}/moderation/users/${encodeURIComponent(userId)}`, {
+  const response = await authFetch(`/moderation/users/${encodeURIComponent(userId)}`, token, {
     method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` },
   })
   await parseJson<{ message: string }>(response)
 }

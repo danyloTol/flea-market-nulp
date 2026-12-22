@@ -32,14 +32,9 @@ export class ProfileApiError extends Error {
   }
 }
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
-
 async function request(path: string, token: string, options: RequestInit = {}): Promise<Response> {
   if (!token.trim()) throw new ProfileApiError(401, 'Увійдіть, щоб продовжити.')
-  const response = await authFetch(`${apiBaseUrl}${path}`, {
-    ...options,
-    headers: { ...options.headers, Authorization: `Bearer ${token}` },
-  })
+  const response = await authFetch(path, token, options)
   if (!response.ok) {
     let message = 'Не вдалося виконати запит. Спробуйте ще раз.'
     try {

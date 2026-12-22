@@ -5,8 +5,8 @@ import { authFetch, forgetSession, logoutSession, refreshAccess, startSession } 
 const jwt = id => 'header.' + Buffer.from(JSON.stringify({ sessionId: id })).toString('base64url') + '.test'
 const original = jwt('one')
 const replacement = original + '2'
-const request = () => authFetch('/api/products', {
-  method: 'POST', body: '{"title":"book"}', headers: { Authorization: 'Bearer ' + original },
+const request = () => authFetch('/products', original, {
+  method: 'POST', body: '{"title":"book"}',
 })
 const empty = status => new Response(null, { status })
 afterEach(forgetSession)

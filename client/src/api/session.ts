@@ -1,4 +1,4 @@
-const base = (import.meta.env?.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
+import { apiFetch } from './http.ts'
 
 // Keep the React session stable while rotating the bearer used on the wire.
 let active: { initial: string; bearer: string; end: () => void } | null = null
@@ -20,13 +20,13 @@ export function forgetSession() {
 }
 
 // Serialize cookie changes between tabs where Web Locks are available.
-export function withAuthLock<T>(task: () => Promise<T>): Promise<T> {
+function withAuthLock<T>(task: () => Promise<T>): Promise<T> {
   return navigator.locks ? navigator.locks.request('fmn-auth', task) : task()
 }
 
 export function refreshAccess() {
   refreshing ??= withAuthLock(async () => {
-    const response = await fetch(base + '/auth/refresh', {
+    const response = await apiFetch('/auth/refresh', {
       method: 'POST', credentials: 'include', signal: AbortSignal.timeout(15000),
     })
     if (response.status === 401) return null
@@ -45,17 +45,31 @@ function sessionId(token: string): string {
   return JSON.parse(atob(payload)).sessionId
 }
 
-export async function authFetch(url: string, options: RequestInit) {
+export function submitCredentials(mode: 'login' | 'register', payload: {
+  email: string
+  password: string
+  name?: string
+}) {
+  return withAuthLock(() => apiFetch('/auth/' + mode, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }))
+}
+
+export async function authFetch(path: string, token: string, options: RequestInit = {}) {
   const session = active
-  if (!session) return fetch(url, options)
-  const headers = new Headers(options.headers)
-  if (closing || headers.get('Authorization') !== 'Bearer ' + session.initial) {
+  if (closing || (session && token !== session.initial)) {
     throw new Error('Сесія змінилася')
   }
-  const send = (token: string) => {
-    headers.set('Authorization', 'Bearer ' + token)
-    return fetch(url, { ...options, headers })
+  const send = (bearer: string) => {
+    const headers = new Headers(options.headers)
+    headers.set('Authorization', 'Bearer ' + bearer)
+    return apiFetch(path, { ...options, headers })
   }
+  // During restoration /auth/me runs before React has an active session.
+  if (!session) return send(token)
   const sent = session.bearer
   const result = await send(sent)
   if (result.status !== 401 || active !== session || closing) return result
@@ -76,7 +90,7 @@ export async function authFetch(url: string, options: RequestInit) {
 
 export function logoutSession() {
   closing ??= withAuthLock(async () => {
-    const response = await fetch(base + '/auth/logout', {
+    const response = await apiFetch('/auth/logout', {
       method: 'POST', credentials: 'include', signal: AbortSignal.timeout(15000),
     })
     if (response.status !== 204) throw new Error('Не вдалося завершити сесію')
