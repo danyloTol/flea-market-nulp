@@ -108,3 +108,25 @@ test('Listing writes, own listings and photo uploads require bearer authenticati
   assert.equal(schema.properties.image.format, 'binary')
   for (const code of [400, 413, 415]) assert.ok(upload.responses[code])
 })
+
+test('Moderation documents role restrictions, ban flags and account response shapes', () => {
+  const { paths, components: { schemas } } = openApi
+  const list = paths['/moderation/users'].get
+  const ban = paths['/moderation/users/{id}/ban'].patch
+  const remove = paths['/moderation/users/{id}'].delete
+  for (const [op, response] of [[list, 'ModerationListResponse'], [ban, 'SetUserBanResponse'], [remove, 'Message']]) {
+    assert.deepEqual(op.security, [{ bearerAuth: [] }])
+    assert.match(op.description, /MODERATOR/)
+    assert.equal(op.responses[200].content['application/json'].schema.$ref, '#/components/schemas/' + response)
+    for (const code of [401, 403, 500, 503]) assert.ok(op.responses[code])
+  }
+  for (const op of [ban, remove]) {
+    assert.ok(op.parameters.some(p => p.in === 'path' && p.name === 'id' && p.required))
+    assert.ok(op.responses[400] && op.responses[404])
+  }
+  assert.equal(ban.requestBody.content['application/json'].schema.$ref, '#/components/schemas/SetUserBanRequest')
+  assert.deepEqual(schemas.SetUserBanRequest.required, ['banned'])
+  assert.equal(schemas.SetUserBanRequest.properties.banned.type, 'boolean')
+  assert.equal(schemas.ModerationListResponse.properties.users.items.$ref, '#/components/schemas/ModerationListItem')
+  assert.equal(schemas.SetUserBanResponse.properties.user.$ref, '#/components/schemas/ModerationUser')
+})

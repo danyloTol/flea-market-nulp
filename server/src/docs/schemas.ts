@@ -48,6 +48,13 @@ export const schemas = {
   Seller: object(seller),
   SellerDetails: object({ ...seller, email, createdAt }),
   ModerationUser: object(moderation),
+  ModerationListResponse: object({
+    users: { type: 'array', items: ref('ModerationListItem') },
+  }),
+  SetUserBanRequest: object({
+    banned: { type: 'boolean', description: 'True to ban, false to restore access.' },
+  }),
+  SetUserBanResponse: object({ message, user: ref('ModerationUser') }),
   ModerationListItem: object({
     ...moderation, createdAt,
     _count: object({ products: { type: 'integer', minimum: 0 } }),

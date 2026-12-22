@@ -1,4 +1,5 @@
 import { authPaths, securitySchemes } from './auth';
+import { moderationPaths } from './moderation';
 import { productPaths } from './products';
 import { jsonResponse, responses } from './responses';
 import { schemaRef, schemas } from './schemas';
@@ -23,6 +24,7 @@ export const openApi = {
   paths: {
     ...authPaths,
     ...productPaths,
+    ...moderationPaths,
     '/health': {
       get: {
         operationId: 'getHealth',
