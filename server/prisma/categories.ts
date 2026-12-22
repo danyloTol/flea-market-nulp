@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 
-const categoriesData = [
+export const categoriesData = [
   { name: 'Навчальні матеріали', slug: 'textbooks' },
   { name: 'Для гуртожитку', slug: 'dorm' },
   { name: 'Електроніка', slug: 'electronics' },
