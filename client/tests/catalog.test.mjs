@@ -1,23 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { transformWithOxc } from 'vite'
-
-const sessionSource = await readFile(new URL('../src/api/session.ts', import.meta.url), 'utf8')
-const sessionModule = await transformWithOxc(sessionSource, 'session.ts')
-const sessionUrl = 'data:text/javascript;base64,' + Buffer.from(sessionModule.code).toString('base64')
-
-const source = await readFile(new URL('../src/api/products.ts', import.meta.url), 'utf8')
-
-async function loadApi(baseUrl = '') {
-  const { code } = await transformWithOxc(
-    source.replace('./session.ts', sessionUrl).replace('import.meta.env.VITE_API_BASE_URL', JSON.stringify(baseUrl)),
-    'products.ts',
-  )
-  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
-}
-
-const api = await loadApi()
+import { loadApi } from './load-api.mjs'
+import * as api from '../src/api/products.ts'
 const category = { id: 'category-uuid', name: 'Навчальні матеріали', slug: 'textbooks' }
 const product = { category, location: '5-й корпус (ІКНІ)' }
 
@@ -50,10 +34,10 @@ test('GET products preserves the response envelope and forwards cancellation', a
 })
 
 test('a deployment can point to a separate API base URL', async (t) => {
-  const remoteApi = await loadApi('https://backend.example/api/')
+  const remoteApi = await loadApi('products', 'https://backend.example/api/')
   t.mock.method(globalThis, 'fetch', async (url) => {
     assert.equal(url, 'https://backend.example/api/products?page=1')
-    return Response.json({ data: [] })
+    return Response.json({ data: [], pagination: { totalPages: 0 } })
   })
   await remoteApi.getProducts('page=1')
 })
@@ -65,9 +49,9 @@ test('HTTP 500 rejects instead of appearing as an empty catalog', async (t) => {
 
 test('invalid JSON and network failures reject', async (t) => {
   const fetchMock = t.mock.method(globalThis, 'fetch', async () => new Response('<html>'))
-  await assert.rejects(api.getProducts('page=1'), SyntaxError)
+  await assert.rejects(api.getProducts('page=1'), { name: 'ApiError', kind: 'invalid-response' })
   fetchMock.mock.mockImplementation(async () => { throw new TypeError('Network error') })
-  await assert.rejects(api.getProducts('page=1'), /Network error/)
+  await assert.rejects(api.getProducts('page=1'), { name: 'ApiError', kind: 'network', status: 0 })
 })
 
 test('filter options include later pages, real UUIDs and unmodified locations', async (t) => {

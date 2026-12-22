@@ -1,3 +1,4 @@
+import { ApiError } from '../../api/http'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { MapPin, Heart, ImageOff, LoaderCircle } from 'lucide-react'
@@ -12,13 +13,17 @@ import {
 } from '../../api/products'
 
 type CatalogResult =
-  | { key: string; status: 'error' }
+  | { key: string; status: 'error'; message: string }
   | { key: string; status: 'success'; response: ProductsResponse }
 
 interface OptionsResult {
   retry: number
   options: CatalogOptions | null
-  error: boolean
+  error: string | null
+}
+
+function catalogMessage(error: unknown) {
+  return error instanceof ApiError ? error.message : 'Перевірте з’єднання та спробуйте ще раз.'
 }
 
 const dateFormatter = new Intl.DateTimeFormat('uk-UA', {
@@ -83,8 +88,8 @@ export default function ProductCatalog({ title }: { title: string }) {
         }
         setResult({ key: requestKey, status: 'success', response })
       },
-      () => {
-        if (!controller.signal.aborted) setResult({ key: requestKey, status: 'error' })
+      (error: unknown) => {
+        if (!controller.signal.aborted) setResult({ key: requestKey, status: 'error', message: catalogMessage(error) })
       },
     )
     return () => controller.abort()
@@ -95,11 +100,11 @@ export default function ProductCatalog({ title }: { title: string }) {
     getCatalogOptions(controller.signal).then(
       (nextOptions) => {
         if (!controller.signal.aborted) {
-          setOptionsResult({ retry, options: nextOptions, error: false })
+          setOptionsResult({ retry, options: nextOptions, error: null })
         }
       },
-      () => {
-        if (!controller.signal.aborted) setOptionsResult({ retry, options: null, error: true })
+      (error: unknown) => {
+        if (!controller.signal.aborted) setOptionsResult({ retry, options: null, error: catalogMessage(error) })
       },
     )
     return () => controller.abort()
@@ -135,7 +140,8 @@ export default function ProductCatalog({ title }: { title: string }) {
   }
 
   const isCurrentResult = result?.key === requestKey
-  const hasError = optionsError || (isCurrentResult && result.status === 'error')
+  const errorMessage = isCurrentResult && result.status === 'error' ? result.message : optionsError
+  const hasError = Boolean(errorMessage)
   const isLoading = !isCurrentResult || !options
   const response = isCurrentResult && result.status === 'success' ? result.response : null
   const products = response?.data ?? []
@@ -144,7 +150,6 @@ export default function ProductCatalog({ title }: { title: string }) {
   return (
     <div className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       <div className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
-        {/* Бічна панель фільтрації */}
         <FilterSidebar
           filters={filters}
           onChange={changeFilters}
@@ -152,7 +157,6 @@ export default function ProductCatalog({ title }: { title: string }) {
           locations={options?.locations ?? [{ id: 'all', label: 'Будь-який корпус або гуртожиток' }]}
         />
 
-        {/* Сітка товарів */}
         <section className="min-w-0 flex-1" aria-busy={!hasError && isLoading}>
           <div className="mb-6">
             <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-slate-100">
@@ -168,7 +172,7 @@ export default function ProductCatalog({ title }: { title: string }) {
           {hasError ? (
             <div role="alert" className="rounded-2xl border border-gray-200 bg-white px-4 py-10 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-12">
               <p className="text-base font-medium text-gray-900 dark:text-slate-100">Не вдалося завантажити каталог</p>
-              <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">Перевір з’єднання та спробуй ще раз.</p>
+              <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{errorMessage}</p>
               <button
                 type="button"
                 onClick={() => setRetry((value) => value + 1)}

@@ -1,40 +1,13 @@
+import { AuthContext, type AuthContextValue, type AuthSession, type AuthUser } from './AuthContext'
 import { forgetSession, logoutSession, refreshAccess, startSession } from '../api/session'
 import { getCurrentProfile } from '../api/profile'
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from 'react'
-
-export type UserRole = 'USER' | 'MODERATOR'
-
-export type AuthUser = {
-  id?: string
-  name: string
-  avatarUrl?: string
-  role?: UserRole
-}
-
-type AuthSession = {
-  token: string
-  user: AuthUser | null
-}
-
-type AuthContextValue = {
-  token: string | null
-  user: AuthUser | null
-  isAuthenticated: boolean
-  signIn: (token: string, user: AuthUser) => void
-  logout: () => Promise<void>
-  forgetSession: () => void
-  updateUser: (user: AuthUser) => void
-}
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null)
@@ -90,12 +63,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     </div>}
     {children}
   </AuthContext.Provider>
-}
-
-export function useAuth(): AuthContextValue {
-  const context = useContext(AuthContext)
-  if (!context) {
-    throw new Error('useAuth має використовуватися всередині AuthProvider')
-  }
-  return context
 }

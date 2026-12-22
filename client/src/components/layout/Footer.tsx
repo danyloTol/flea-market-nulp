@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { GraduationCap, MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
@@ -29,7 +30,7 @@ const linkClasses =
   'inline-flex min-h-8 items-center rounded-md text-sm leading-6 text-slate-600 transition-colors hover:text-[#244393] hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244393] dark:text-slate-400 dark:hover:text-blue-400 dark:focus-visible:outline-blue-400'
 
 export default function Footer() {
-  const year = new Date().getFullYear()
+  const [year] = useState(() => new Date().getFullYear())
 
   return (
     <footer

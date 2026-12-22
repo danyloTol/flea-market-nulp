@@ -3,7 +3,6 @@ import { Role } from '@prisma/client';
 import prisma from '../prisma';
 import { AuthRequest } from '../middleware/authMiddleware';
 
-// GET /api/moderation/users
 export const getUsers = async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
     const users = await prisma.user.findMany({
@@ -28,7 +27,6 @@ export const getUsers = async (_req: AuthRequest, res: Response): Promise<void> 
   }
 };
 
-// PATCH /api/moderation/users/:id/ban
 export const setUserBan = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
@@ -86,7 +84,6 @@ export const setUserBan = async (req: AuthRequest, res: Response): Promise<void>
   }
 };
 
-// DELETE /api/moderation/users/:id
 export const deleteUser = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;

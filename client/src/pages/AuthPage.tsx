@@ -1,5 +1,5 @@
-import { withAuthLock } from '../api/session';
-import { apiBaseUrl } from '../api/products';
+import { readJson, invalidResponse } from '../api/http';
+import { submitCredentials } from '../api/session';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -50,7 +50,7 @@ export default function AuthPage() {
   const { signIn, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  // FMN-41: дозволяємо повернення лише на відомий внутрішній маршрут.
+  // Allow only known internal destinations after sign-in.
   const redirectAfterLogin = searchParams.get('next') === '/create' ? '/create' : '/';
 
   useEffect(() => {
@@ -114,15 +114,10 @@ export default function AuthPage() {
       const payload = mode === 'login'
         ? { email: email.trim(), password }
         : { name: name.trim(), email: email.trim(), password };
-      const response = await withAuthLock(() => fetch(apiBaseUrl + '/auth/' + mode, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      }));
-      const data: AuthApiResponse | null = await response.json().catch(() => null);
-      if (!response.ok || !data?.token || !data.user?.id || !data.user.name) {
-        throw new Error(data?.message || 'Не вдалося підтвердити вхід. Спробуйте ще раз.');
+      const response = await submitCredentials(mode, payload);
+      const data = await readJson<AuthApiResponse>(response);
+      if (typeof data.token !== 'string' || !data.token || !data.user?.id || !data.user.name) {
+        throw invalidResponse('Не вдалося підтвердити вхід. Спробуйте ще раз.');
       }
       signIn(data.token, {
         id: data.user.id,
@@ -168,7 +163,6 @@ export default function AuthPage() {
 
       <div className="mt-7 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-7 px-6 shadow-xs border border-slate-200 rounded-2xl sm:px-8 dark:bg-slate-900 dark:border-slate-800">
-          {/* Перемикач Вхід / Реєстрація */}
           <div
             className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl mb-6 dark:bg-slate-800"
             role="tablist"
@@ -202,7 +196,6 @@ export default function AuthPage() {
             </button>
           </div>
 
-          {/* Загальне повідомлення про помилку */}
           {serverError && (
             <div
               role="alert"
@@ -214,7 +207,6 @@ export default function AuthPage() {
           )}
 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
-            {/* Поле Ім'я (тільки для реєстрації) */}
             {mode === 'register' && (
               <div>
                 <label
@@ -248,7 +240,6 @@ export default function AuthPage() {
               </div>
             )}
 
-            {/* Поле Email */}
             <div>
               <label
                 htmlFor="auth-email"
@@ -280,7 +271,6 @@ export default function AuthPage() {
               )}
             </div>
 
-            {/* Поле Пароль */}
             <div>
               <label
                 htmlFor="auth-password"
@@ -326,7 +316,6 @@ export default function AuthPage() {
               )}
             </div>
 
-            {/* Підтвердження пароля (тільки для реєстрації) */}
             {mode === 'register' && (
               <div>
                 <label
@@ -367,7 +356,6 @@ export default function AuthPage() {
               </div>
             )}
 
-            {/* Кнопка відправки */}
             <button
               type="submit"
               disabled={isSubmitting}
@@ -384,7 +372,6 @@ export default function AuthPage() {
             </button>
           </form>
 
-          {/* Нижнє посилання перемикання */}
           <div className="mt-6 pt-5 border-t border-slate-100 text-center text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
             {mode === 'login' ? (
               <>

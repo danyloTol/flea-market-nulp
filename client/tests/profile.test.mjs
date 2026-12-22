@@ -1,18 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { transformWithOxc } from 'vite'
-
-const sessionSource = await readFile(new URL('../src/api/session.ts', import.meta.url), 'utf8')
-const sessionModule = await transformWithOxc(sessionSource, 'session.ts')
-const sessionUrl = 'data:text/javascript;base64,' + Buffer.from(sessionModule.code).toString('base64')
-
-const source = await readFile(new URL('../src/api/profile.ts', import.meta.url), 'utf8')
-async function loadApi(baseUrl = '') {
-  const { code } = await transformWithOxc(source.replace('./session.ts', sessionUrl).replace('import.meta.env.VITE_API_BASE_URL', JSON.stringify(baseUrl)), 'profile.ts')
-  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
-}
-const api = await loadApi()
+import { loadApi } from './load-api.mjs'
+import * as api from '../src/api/profile.ts'
 const profile = { id: 'owner', name: 'Студент', email: 'student@example.com', telegram: null, institute: null }
 const product = { id: 'product-id', userId: profile.id, title: 'Книга', price: 100, status: 'ACTIVE', images: [], location: 'ГУК', createdAt: '2026-11-20T12:00:00Z' }
 
@@ -20,7 +9,7 @@ test('current profile comes from /auth/me with the supplied bearer token', async
   const controller = new AbortController()
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, '/api/auth/me')
-    assert.equal(options.headers.Authorization, 'Bearer session-token')
+    assert.equal(options.headers.get('Authorization'), 'Bearer session-token')
     assert.equal(options.signal, controller.signal)
     return Response.json(profile)
   })
@@ -34,7 +23,7 @@ test('missing authorization prevents the HTTP request', async (t) => {
 })
 
 test('supports a separate API origin', async (t) => {
-  const remote = await loadApi('https://backend.example/api/')
+  const remote = await loadApi('profile', 'https://backend.example/api/')
   t.mock.method(globalThis, 'fetch', async (url) => {
     assert.equal(url, 'https://backend.example/api/auth/me')
     return Response.json(profile)
@@ -46,7 +35,7 @@ test('own listings load every page and retain active and sold products', async (
   const pages = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const params = new URL(url, 'http://localhost').searchParams
-    assert.equal(options.headers.Authorization, 'Bearer token')
+    assert.equal(options.headers.get('Authorization'), 'Bearer token')
     assert.equal(new URL(url, 'http://localhost').pathname, '/api/products/mine')
     assert.equal(params.has('userId'), false)
     const page = Number(params.get('page'))
@@ -80,8 +69,8 @@ test('PATCH uses the backend status enum and returns its confirmed product', asy
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, '/api/products/product-id/status')
     assert.equal(options.method, 'PATCH')
-    assert.equal(options.headers['Content-Type'], 'application/json')
-    assert.equal(options.headers.Authorization, 'Bearer token')
+    assert.equal(options.headers.get('Content-Type'), 'application/json')
+    assert.equal(options.headers.get('Authorization'), 'Bearer token')
     assert.deepEqual(JSON.parse(options.body), { status: 'SOLD' })
     return Response.json({ message: 'Оновлено', product: { ...product, status: 'SOLD' } })
   })
@@ -97,7 +86,7 @@ test('DELETE encodes the ID and does not require a JSON response', async (t) => 
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, '/api/products/id%2F%3F%23')
     assert.equal(options.method, 'DELETE')
-    assert.equal(options.headers.Authorization, 'Bearer token')
+    assert.equal(options.headers.get('Authorization'), 'Bearer token')
     return new Response(null, { status: 204 })
   })
   await api.deleteProfileProduct('token', 'id/?#')
@@ -120,7 +109,7 @@ test('bad profile or listing data reject before rendering', async (t) => {
 
 test('network errors and cancellation propagate', async (t) => {
   const mock = t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Network error') })
-  await assert.rejects(api.getCurrentProfile('token'), /Network error/)
+  await assert.rejects(api.getCurrentProfile('token'), { name: 'ApiError', kind: 'network', status: 0 })
   const controller = new AbortController()
   mock.mock.mockImplementation(async (_url, { signal }) => { controller.abort(); signal.throwIfAborted() })
   await assert.rejects(api.getOwnProducts('token', controller.signal), { name: 'AbortError' })

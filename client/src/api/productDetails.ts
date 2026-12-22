@@ -1,3 +1,4 @@
+import { apiFetch, invalidResponse, readJson } from './http.ts'
 export interface ProductDetails {
   id: string
   title: string
@@ -13,8 +14,6 @@ export interface ProductDetails {
     institute: string | null
   }
 }
-
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 
 function isProductDetails(value: unknown): value is ProductDetails {
   if (!value || typeof value !== 'object') return false
@@ -38,11 +37,9 @@ export async function getProductDetails(
   id: string,
   signal?: AbortSignal,
 ): Promise<ProductDetails | null> {
-  const response = await fetch(`${apiBaseUrl}/products/${encodeURIComponent(id)}`, { signal })
+  const response = await apiFetch(`/products/${encodeURIComponent(id)}`, { signal })
   if (response.status === 404) return null
-  if (!response.ok) throw new Error('Не вдалося завантажити оголошення')
-
-  const product: unknown = await response.json()
-  if (!isProductDetails(product)) throw new Error('Некоректна відповідь сервера')
+  const product: unknown = await readJson(response, 'Не вдалося завантажити оголошення')
+  if (!isProductDetails(product)) throw invalidResponse()
   return product
 }

@@ -1,6 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
-import { AuthProvider } from './context/AuthContext'
-import { ThemeProvider } from './context/ThemeContext'
+import { AuthProvider } from './context/AuthProvider'
+import { ThemeProvider } from './context/ThemeProvider'
 import Navbar from './components/layout/Navbar'
 import Footer from './components/layout/Footer'
 import HomePage from './pages/HomePage'
@@ -20,17 +20,13 @@ function App() {
             <Navbar />
             <main className="w-full flex-1">
               <Routes>
-                {/* Головна сторінка з каталогом та фільтрами */}
                 <Route path="/" element={<HomePage />} />
                 <Route path="/catalog" element={<CatalogPage />} />
-                {/* Деталі товару */}
                 <Route path="/product/:id" element={<ProductDetailPage />} />
                 <Route path="/login" element={<AuthPage />} />
                 <Route path="/create" element={<CreateListingPage />} />
-                {/* Профіль користувача */}
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/moderation" element={<ModerationPage />} />
-                {/* Всі інші неіснуючі адреси */}
                 <Route
                   path="*"
                   element={

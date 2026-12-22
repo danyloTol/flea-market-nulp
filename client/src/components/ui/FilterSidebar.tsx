@@ -105,7 +105,6 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
   return (
     <aside className="w-full lg:w-72 shrink-0">
-      {/* Кнопка відкриття фільтрів на мобільних пристроях */}
       <div className="lg:hidden mb-3">
         <button
           type="button"
@@ -127,13 +126,11 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
         </button>
       </div>
 
-      {/* Основна картка бічної панелі */}
       <div
         className={`${
           isMobileOpen ? 'block' : 'hidden'
         } lg:block bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-6 dark:bg-slate-900 dark:border-slate-800`}
       >
-        {/* Заголовок панелі */}
         <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2 text-slate-900 font-semibold dark:text-slate-100">
             <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -146,7 +143,6 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           )}
         </div>
 
-        {/* 1. Категорії (радіокнопки) */}
         <div className="space-y-3">
           <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-200">
             <Tag className="w-4 h-4 text-slate-400 dark:text-slate-500" />
@@ -182,7 +178,6 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
         <hr className="border-slate-100 dark:border-slate-800" />
 
-        {/* 2. Випадаючий список корпусу / гуртожитку */}
         <div className="space-y-2.5">
           <label
             htmlFor="location-select"
@@ -211,7 +206,6 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
 
         <hr className="border-slate-100 dark:border-slate-800" />
 
-        {/* 3. Діапазон цін + чекбокс «Тільки безкоштовні» */}
         <div className="space-y-3">
           <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 dark:text-slate-200">
             <Banknote className="w-4 h-4 text-slate-400 dark:text-slate-500" />
@@ -265,7 +259,6 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
           </label>
         </div>
 
-        {/* 4. Кнопка «Скинути фільтри» */}
         <div className="pt-2">
           <button
             type="button"

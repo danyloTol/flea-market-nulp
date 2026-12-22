@@ -13,7 +13,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiBaseUrl, createProduct, uploadProductImage, type ProductCategory } from '../api/products';
+import { createProduct, getCategories, uploadProductImage, type ProductCategory } from '../api/products';
 import type { LocationId } from '../types/filters';
 
 type ListingLocation = Exclude<LocationId, 'all'>;
@@ -39,7 +39,19 @@ const LOCATIONS: readonly SelectOption<ListingLocation>[] = [
 interface PhotoPreview {
   id: string;
   file: File;
-  previewUrl: string;
+}
+
+function PreviewImage({ file, alt }: { file: File; alt: string }) {
+  const image = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    if (!image.current) return;
+    const url = URL.createObjectURL(file);
+    image.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  return <img ref={image} alt={alt} className="h-full w-full object-cover" />;
 }
 
 interface FormErrors {
@@ -83,12 +95,7 @@ export default function CreateListingPage() {
     const controller = new AbortController();
     async function loadCategories() {
       try {
-        const response = await fetch(`${apiBaseUrl}/categories`, { signal: controller.signal });
-        if (!response.ok) throw new Error();
-        const { data } = await response.json();
-        if (!Array.isArray(data) || !data.every(item =>
-          typeof item?.id === 'string' && typeof item.name === 'string'
-        )) throw new Error();
+        const data = await getCategories(controller.signal);
         if (!controller.signal.aborted) setCategories(data);
       } catch {
         if (!controller.signal.aborted) setCategoryError(true);
@@ -97,13 +104,6 @@ export default function CreateListingPage() {
     void loadCategories();
     return () => controller.abort();
   }, [isAuthenticated, categoryAttempt]);
-
-  useEffect(() => {
-    return () => {
-      photos.forEach((item) => URL.revokeObjectURL(item.previewUrl));
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   if (!isAuthenticated) {
     return <Navigate to="/login?next=%2Fcreate" replace />;
@@ -159,7 +159,6 @@ export default function CreateListingPage() {
       nextPhotos.push({
         id: `${file.name}-${file.lastModified}-${Math.random().toString(36).slice(2, 7)}`,
         file,
-        previewUrl: URL.createObjectURL(file),
       });
     }
 
@@ -177,13 +176,7 @@ export default function CreateListingPage() {
   const handleRemovePhoto = (id: string) => {
     if (submitting.current) return;
     uploadedPhotoUrls.current.delete(id);
-    setPhotos((prev) => {
-      const target = prev.find((item) => item.id === id);
-      if (target) {
-        URL.revokeObjectURL(target.previewUrl);
-      }
-      return prev.filter((item) => item.id !== id);
-    });
+    setPhotos((prev) => prev.filter((item) => item.id !== id));
     setErrors((prev) => ({ ...prev, photos: undefined }));
   };
 
@@ -341,10 +334,9 @@ export default function CreateListingPage() {
                 key={photo.id}
                 className="group relative aspect-4/3 overflow-hidden rounded-xl border border-gray-200 bg-gray-100 dark:border-slate-700 dark:bg-slate-800"
               >
-                <img
-                  src={photo.previewUrl}
+                <PreviewImage
+                  file={photo.file}
                   alt={`Попередній перегляд ${index + 1}`}
-                  className="h-full w-full object-cover"
                 />
                 {index === 0 && (
                   <span className="absolute bottom-2 left-2 rounded-md bg-blue-600/90 px-2 py-0.5 text-[11px] font-medium text-white">
