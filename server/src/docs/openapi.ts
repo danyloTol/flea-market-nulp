@@ -1,3 +1,4 @@
+import { authPaths, securitySchemes } from './auth';
 import { jsonResponse, responses } from './responses';
 import { schemaRef, schemas } from './schemas';
 
@@ -17,8 +18,9 @@ export const openApi = {
     { name: 'Upload', description: 'Listing photos' },
     { name: 'Moderation', description: 'Account management for moderators' },
   ],
-  components: { schemas, responses },
+  components: { schemas, responses, securitySchemes },
   paths: {
+    ...authPaths,
     '/health': {
       get: {
         operationId: 'getHealth',

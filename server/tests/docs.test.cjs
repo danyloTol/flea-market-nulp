@@ -55,3 +55,24 @@ test('response models distinguish seller details and exclude internal secrets', 
   assert.equal(schemas.Profile.properties.createdAt.format, 'date-time')
   assert.doesNotMatch(JSON.stringify(schemas), /passwordHash|refreshTokenHash/)
 })
+
+test('Swagger distinguishes bearer access from browser-managed session cookies', () => {
+  const { paths, components: { securitySchemes, schemas } } = openApi
+  assert.equal(securitySchemes.bearerAuth.scheme, 'bearer')
+  assert.equal(securitySchemes.refreshCookie.in, 'cookie')
+  assert.equal(securitySchemes.refreshCookie.name, 'refreshToken')
+  assert.deepEqual(paths['/auth/me'].get.security, [{ bearerAuth: [] }])
+  assert.deepEqual(paths['/auth/refresh'].post.security, [{ refreshCookie: [] }])
+  const logout = paths['/auth/logout'].post
+  assert.deepEqual(logout.security, [{ refreshCookie: [] }, {}])
+  assert.equal(logout.responses[204].content, undefined)
+  assert.equal(schemas.RegisterRequest.properties.password.minLength, 6)
+  for (const [action, status] of [['register', 201], ['login', 200], ['refresh', 200], ['logout', 204]]) {
+    const operation = paths['/auth/' + action].post
+    assert.ok(operation.responses[status].headers['Set-Cookie'])
+    if (action === 'login' || action === 'register') {
+      assert.equal(operation.security, undefined)
+      assert.equal(operation.requestBody.required, true)
+    }
+  }
+})

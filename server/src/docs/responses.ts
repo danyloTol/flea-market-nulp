@@ -6,6 +6,10 @@ export function jsonResponse(description: string, schema: object) {
 
 const message = schemaRef('Message');
 
+export function responseRef(name: keyof typeof responses) {
+  return { $ref: '#/components/responses/' + name };
+}
+
 export const responses = {
   BadRequest: jsonResponse('Invalid request parameters or body.', message),
   Unauthorized: jsonResponse('Authentication is missing, invalid or expired.', message),

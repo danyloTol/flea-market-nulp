@@ -9,6 +9,8 @@ function object(properties: Record<string, object>) {
 const id = { type: 'string', format: 'uuid' };
 const createdAt = { type: 'string', format: 'date-time' };
 const email = { type: 'string', format: 'email', example: 'student@example.org' };
+const password = { type: 'string', format: 'password', writeOnly: true };
+const token = { type: 'string', description: 'Access JWT valid for 15 minutes.' };
 const name = { type: 'string', example: 'Olena' };
 const message = { type: 'string' };
 const seller = {
@@ -28,6 +30,18 @@ export const schemas = {
     message: { ...message, example: 'FleaMarket NULP Server is running!' },
   }),
   Message: object({ message }),
+  LoginRequest: object({ email, password: { ...password, minLength: 1 } }),
+  RegisterRequest: {
+    type: 'object',
+    required: ['email', 'password', 'name'],
+    properties: {
+      email, password: { ...password, minLength: 6 }, name,
+      telegram: seller.telegram, institute: seller.institute,
+    },
+  },
+  LoginResponse: object({ message, token, user: ref('User') }),
+  RegisterResponse: object({ message, token, user: ref('Profile') }),
+  RefreshResponse: object({ token }),
   Role: { type: 'string', enum: ['USER', 'MODERATOR'] },
   User: object(account),
   Profile: object({ ...account, createdAt }),
