@@ -1,0 +1,124 @@
+import { jsonResponse, responseRef } from './responses';
+import { schemaRef } from './schemas';
+
+export const securitySchemes = {
+  bearerAuth: {
+    type: 'http',
+    scheme: 'bearer',
+    bearerFormat: 'JWT',
+    description: 'Paste the token from login, registration or refresh without the Bearer prefix.',
+  },
+  refreshCookie: {
+    type: 'apiKey',
+    in: 'cookie',
+    name: 'refreshToken',
+    description: 'Browser-managed HttpOnly cookie. Sign in on this origin instead of entering a cookie manually.',
+  },
+};
+
+const cookieHeaders = {
+  'Set-Cookie': {
+    description: 'Sets refreshToken for /api/auth with HttpOnly, SameSite=Lax and Secure in production.',
+    schema: { type: 'string' },
+  },
+};
+
+function credentials(schema: 'LoginRequest' | 'RegisterRequest') {
+  return { required: true, content: { 'application/json': { schema: schemaRef(schema) } } };
+}
+
+const signInGuide = 'Use a test account. The browser stores the refresh cookie for up to 14 days. Copy the returned token into Authorize → bearerAuth to call protected endpoints.';
+
+export const authPaths = {
+  '/auth/register': {
+    post: {
+      tags: ['Auth'],
+      operationId: 'register',
+      summary: 'Create an account and start a session',
+      description: signInGuide,
+      requestBody: credentials('RegisterRequest'),
+      responses: {
+        201: {
+          ...jsonResponse('Account created.', schemaRef('RegisterResponse')),
+          headers: cookieHeaders,
+        },
+        400: responseRef('BadRequest'),
+        409: jsonResponse('Email already registered.', schemaRef('Message')),
+        500: responseRef('ServerError'),
+      },
+    },
+  },
+  '/auth/login': {
+    post: {
+      tags: ['Auth'],
+      operationId: 'login',
+      summary: 'Sign in with email and password',
+      description: signInGuide,
+      requestBody: credentials('LoginRequest'),
+      responses: {
+        200: {
+          ...jsonResponse('Session created.', schemaRef('LoginResponse')),
+          headers: cookieHeaders,
+        },
+        400: responseRef('BadRequest'),
+        401: jsonResponse('Incorrect email or password.', schemaRef('Message')),
+        403: responseRef('Forbidden'),
+        500: responseRef('ServerError'),
+      },
+    },
+  },
+  '/auth/me': {
+    get: {
+      tags: ['Auth'],
+      operationId: 'getCurrentUser',
+      summary: 'Get the current profile and role',
+      security: [{ bearerAuth: [] }],
+      responses: {
+        200: jsonResponse('Current user profile.', schemaRef('Profile')),
+        401: responseRef('Unauthorized'),
+        403: responseRef('Forbidden'),
+        404: responseRef('NotFound'),
+        500: responseRef('ServerError'),
+        503: responseRef('SessionUnavailable'),
+      },
+    },
+  },
+  '/auth/refresh': {
+    post: {
+      tags: ['Auth'],
+      operationId: 'refreshSession',
+      summary: 'Rotate the refresh cookie and issue a new access JWT',
+      description: 'The original session deadline stays fixed. Replace the bearer token in Authorize manually after refreshing.',
+      security: [{ refreshCookie: [] }],
+      responses: {
+        200: {
+          ...jsonResponse('Access token renewed.', schemaRef('RefreshResponse')),
+          headers: cookieHeaders,
+        },
+        401: responseRef('Unauthorized'),
+        500: responseRef('ServerError'),
+      },
+    },
+  },
+  '/auth/logout': {
+    post: {
+      tags: ['Auth'],
+      operationId: 'logout',
+      summary: 'Revoke the session identified by the cookie',
+      description: 'Also succeeds without a cookie. Clear the bearer token in Authorize separately. Other sessions remain active.',
+      security: [{ refreshCookie: [] }, {}],
+      responses: {
+        204: {
+          description: 'Signed out. No response body.',
+          headers: {
+            'Set-Cookie': {
+              description: 'Expires refreshToken on /api/auth.',
+              schema: { type: 'string' },
+            },
+          },
+        },
+        503: responseRef('SessionUnavailable'),
+      },
+    },
+  },
+};

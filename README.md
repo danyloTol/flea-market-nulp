@@ -69,6 +69,25 @@ from the beta, sign in again. Beta tokens have no session ID and are rejected.
 
 See [the API guide](FRONTEND_API.md) for request examples and browser checks.
 
+## Interactive API documentation
+
+Start the backend with `npm run dev` from `server/`. With the default port, open
+[Swagger UI](http://localhost:5000/api/docs/) or download the
+[OpenAPI 3.0.3 JSON](http://localhost:5000/api/openapi.json).
+If you change `PORT`, use that port in both links.
+
+**Try it out sends real requests.** Use a development database and test accounts.
+Uploads use the configured Cloudinary account. Deleting a user also removes
+their listings and sessions.
+
+1. Run `GET /health` to check Express, then `GET /categories` to read the database.
+2. Run `POST /auth/login` with a test account. Copy the response's `token` into
+   **Authorize → bearerAuth** without the `Bearer` prefix.
+3. Run `GET /auth/me` or `GET /products/mine`. Moderation requires a moderator account.
+4. The browser sends the HttpOnly refresh cookie automatically on the same origin.
+   After `POST /auth/refresh`, replace the bearer token in **Authorize**.
+   To finish, run `POST /auth/logout` and clear the bearer token in **Authorize**.
+
 ## Tech stack
 
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS

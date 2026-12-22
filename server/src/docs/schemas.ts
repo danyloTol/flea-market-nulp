@@ -1,0 +1,118 @@
+function ref(name: string): { $ref: string } {
+  return { $ref: '#/components/schemas/' + name };
+}
+
+function object(properties: Record<string, object>) {
+  return { type: 'object', required: Object.keys(properties), properties };
+}
+
+const id = { type: 'string', format: 'uuid' };
+const createdAt = { type: 'string', format: 'date-time' };
+const email = { type: 'string', format: 'email', example: 'student@example.org' };
+const password = { type: 'string', format: 'password', writeOnly: true };
+const token = { type: 'string', description: 'Access JWT valid for 15 minutes.' };
+const name = { type: 'string', example: 'Olena' };
+const message = { type: 'string' };
+const seller = {
+  id, name,
+  telegram: { type: 'string', nullable: true, example: '@example_student' },
+  institute: { type: 'string', nullable: true, example: 'IKNI' },
+};
+const account = { ...seller, email, role: ref('Role') };
+const moderation = {
+  id, name, email, role: ref('Role'),
+  bannedAt: { ...createdAt, nullable: true },
+};
+
+export const schemas = {
+  Health: object({
+    status: { type: 'string', enum: ['ok'] },
+    message: { ...message, example: 'FleaMarket NULP Server is running!' },
+  }),
+  Message: object({ message }),
+  LoginRequest: object({ email, password: { ...password, minLength: 1 } }),
+  RegisterRequest: {
+    type: 'object',
+    required: ['email', 'password', 'name'],
+    properties: {
+      email, password: { ...password, minLength: 6 }, name,
+      telegram: seller.telegram, institute: seller.institute,
+    },
+  },
+  LoginResponse: object({ message, token, user: ref('User') }),
+  RegisterResponse: object({ message, token, user: ref('Profile') }),
+  RefreshResponse: object({ token }),
+  Role: { type: 'string', enum: ['USER', 'MODERATOR'] },
+  User: object(account),
+  Profile: object({ ...account, createdAt }),
+  Seller: object(seller),
+  SellerDetails: object({ ...seller, email, createdAt }),
+  ModerationUser: object(moderation),
+  ModerationListResponse: object({
+    users: { type: 'array', items: ref('ModerationListItem') },
+  }),
+  SetUserBanRequest: object({
+    banned: { type: 'boolean', description: 'True to ban, false to restore access.' },
+  }),
+  SetUserBanResponse: object({ message, user: ref('ModerationUser') }),
+  ModerationListItem: object({
+    ...moderation, createdAt,
+    _count: object({ products: { type: 'integer', minimum: 0 } }),
+  }),
+  Category: object({
+    id,
+    name: { type: 'string', example: 'Електроніка' },
+    slug: { type: 'string', example: 'electronics' },
+  }),
+  ProductStatus: { type: 'string', enum: ['ACTIVE', 'SOLD'] },
+  UpdateProductStatusRequest: object({ status: ref('ProductStatus') }),
+  CreateProductRequest: {
+    type: 'object',
+    required: ['title', 'description', 'categoryId', 'location'],
+    properties: {
+      title: { type: 'string', minLength: 4, maxLength: 80, example: 'USB-C adapter' },
+      description: { type: 'string', minLength: 15, example: 'USB-C to HDMI adapter in good condition.' },
+      categoryId: id,
+      location: { type: 'string', minLength: 1, example: 'Гуртожиток №1' },
+      price: {
+        description: 'Amount in UAH from 0 to 1,000,000. Numeric strings are also accepted.',
+        default: 0,
+        oneOf: [{ type: 'number', minimum: 0, maximum: 1000000 }, { type: 'string', example: '200' }],
+      },
+      images: {
+        type: 'array', maxItems: 3, default: [],
+        items: { type: 'string', format: 'uri', pattern: '^[Hh][Tt][Tt][Pp][Ss]?://' },
+      },
+    },
+  },
+  Product: object({
+    id, createdAt, userId: id, categoryId: id,
+    title: { type: 'string', example: 'USB-C adapter' },
+    description: { type: 'string', example: 'USB-C to HDMI adapter in good condition.' },
+    price: { type: 'number', description: 'Price in UAH. Zero means free.', example: 200 },
+    images: { type: 'array', items: { type: 'string', format: 'uri' } },
+    location: { type: 'string', example: 'Гуртожиток №1' },
+    status: ref('ProductStatus'),
+  }),
+  OwnProduct: {
+    allOf: [ref('Product'), object({ category: ref('Category') })],
+  },
+  CatalogProduct: {
+    allOf: [ref('OwnProduct'), object({ user: ref('Seller') })],
+  },
+  ProductDetails: {
+    allOf: [ref('OwnProduct'), object({ user: ref('SellerDetails') })],
+  },
+  Pagination: object({
+    total: { type: 'integer', minimum: 0, example: 23 },
+    page: { type: 'integer', minimum: 1, example: 1 },
+    limit: { type: 'integer', minimum: 1, example: 12 },
+    totalPages: { type: 'integer', minimum: 0, example: 2 },
+  }),
+  UploadedImage: object({
+    url: { type: 'string', format: 'uri', example: 'https://example.org/adapter.jpg' },
+    publicId: { type: 'string', example: 'flea-market-portfolio/adapter' },
+  }),
+};
+
+export const schemaRef: (name: keyof typeof schemas) => { $ref: string } = ref;
