@@ -1,4 +1,4 @@
-import { apiFetch } from './http.ts'
+import { apiFetch, ApiError, ensureOk, invalidResponse, readJson } from './http.ts'
 
 // Keep the React session stable while rotating the bearer used on the wire.
 let active: { initial: string; bearer: string; end: () => void } | null = null
@@ -30,9 +30,8 @@ export function refreshAccess() {
       method: 'POST', credentials: 'include', signal: AbortSignal.timeout(15000),
     })
     if (response.status === 401) return null
-    if (!response.ok) throw new Error('Не вдалося оновити сесію')
-    const { token } = await response.json()
-    if (typeof token !== 'string' || !token) throw new Error('Відсутній токен')
+    const { token } = await readJson<{ token?: string }>(response, 'Не вдалося оновити сесію')
+    if (typeof token !== 'string' || !token) throw invalidResponse('Відсутній токен')
     return token
   }).finally(() => { refreshing = undefined })
   return refreshing
@@ -61,7 +60,7 @@ export function submitCredentials(mode: 'login' | 'register', payload: {
 export async function authFetch(path: string, token: string, options: RequestInit = {}) {
   const session = active
   if (closing || (session && token !== session.initial)) {
-    throw new Error('Сесія змінилася')
+    throw new ApiError(0, 'Сесія змінилася', 'session')
   }
   const send = (bearer: string) => {
     const headers = new Headers(options.headers)
@@ -93,7 +92,8 @@ export function logoutSession() {
     const response = await apiFetch('/auth/logout', {
       method: 'POST', credentials: 'include', signal: AbortSignal.timeout(15000),
     })
-    if (response.status !== 204) throw new Error('Не вдалося завершити сесію')
+    await ensureOk(response)
+    if (response.status !== 204) throw invalidResponse('Не вдалося завершити сесію')
     forgetSession()
     channel?.postMessage('changed')
   }).finally(() => { closing = undefined })

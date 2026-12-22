@@ -1,3 +1,4 @@
+import { readJson, invalidResponse } from '../api/http';
 import { submitCredentials } from '../api/session';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -114,9 +115,9 @@ export default function AuthPage() {
         ? { email: email.trim(), password }
         : { name: name.trim(), email: email.trim(), password };
       const response = await submitCredentials(mode, payload);
-      const data: AuthApiResponse | null = await response.json().catch(() => null);
-      if (!response.ok || !data?.token || !data.user?.id || !data.user.name) {
-        throw new Error(data?.message || 'Не вдалося підтвердити вхід. Спробуйте ще раз.');
+      const data = await readJson<AuthApiResponse>(response);
+      if (typeof data.token !== 'string' || !data.token || !data.user?.id || !data.user.name) {
+        throw invalidResponse('Не вдалося підтвердити вхід. Спробуйте ще раз.');
       }
       signIn(data.token, {
         id: data.user.id,

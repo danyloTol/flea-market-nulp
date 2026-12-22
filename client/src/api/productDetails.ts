@@ -1,4 +1,4 @@
-import { apiFetch } from './http.ts'
+import { apiFetch, invalidResponse, readJson } from './http.ts'
 export interface ProductDetails {
   id: string
   title: string
@@ -39,9 +39,7 @@ export async function getProductDetails(
 ): Promise<ProductDetails | null> {
   const response = await apiFetch(`/products/${encodeURIComponent(id)}`, { signal })
   if (response.status === 404) return null
-  if (!response.ok) throw new Error('Не вдалося завантажити оголошення')
-
-  const product: unknown = await response.json()
-  if (!isProductDetails(product)) throw new Error('Некоректна відповідь сервера')
+  const product: unknown = await readJson(response, 'Не вдалося завантажити оголошення')
+  if (!isProductDetails(product)) throw invalidResponse()
   return product
 }

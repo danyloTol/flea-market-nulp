@@ -87,7 +87,7 @@ test('a temporary refresh failure allows another attempt', async t => {
     }
     return empty(options.headers.get('Authorization') === 'Bearer ' + replacement ? 201 : 401)
   })
-  await assert.rejects(request(), /offline/)
+  await assert.rejects(request(), error => error.kind === 'network' && error.cause?.message === 'offline')
   assert.equal((await request()).status, 201)
   assert.equal(end.mock.callCount(), 0)
 })

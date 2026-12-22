@@ -1,3 +1,4 @@
+import { readJson, invalidResponse, ensureOk } from './http.ts'
 import { authFetch } from './session.ts'
 
 export interface ModerationUser {
@@ -12,30 +13,10 @@ export interface ModerationUser {
   }
 }
 
-export class ModerationApiError extends Error {
-  status: number
-
-  constructor(message: string, status: number) {
-    super(message)
-    this.name = 'ModerationApiError'
-    this.status = status
-  }
-}
-
-async function parseJson<T>(response: Response): Promise<T> {
-  const data = (await response.json().catch(() => ({}))) as T & { message?: string }
-  if (!response.ok) {
-    throw new ModerationApiError(
-      data.message || 'Помилка запиту до API модерації',
-      response.status,
-    )
-  }
-  return data
-}
-
 export async function getModerationUsers(token: string): Promise<ModerationUser[]> {
   const response = await authFetch('/moderation/users', token)
-  const data = await parseJson<{ users: ModerationUser[] }>(response)
+  const data = await readJson<{ users: ModerationUser[] }>(response)
+  if (!Array.isArray(data.users)) throw invalidResponse()
   return data.users
 }
 
@@ -51,7 +32,8 @@ export async function setUserBan(
     },
     body: JSON.stringify({ banned }),
   })
-  const data = await parseJson<{ user: ModerationUser }>(response)
+  const data = await readJson<{ user: ModerationUser }>(response)
+  if (data.user?.id !== userId) throw invalidResponse()
   return data.user
 }
 
@@ -59,5 +41,5 @@ export async function deleteModerationUser(token: string, userId: string): Promi
   const response = await authFetch(`/moderation/users/${encodeURIComponent(userId)}`, token, {
     method: 'DELETE',
   })
-  await parseJson<{ message: string }>(response)
+  await ensureOk(response)
 }

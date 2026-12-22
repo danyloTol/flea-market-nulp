@@ -109,7 +109,7 @@ test('bad profile or listing data reject before rendering', async (t) => {
 
 test('network errors and cancellation propagate', async (t) => {
   const mock = t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Network error') })
-  await assert.rejects(api.getCurrentProfile('token'), /Network error/)
+  await assert.rejects(api.getCurrentProfile('token'), { name: 'ApiError', kind: 'network', status: 0 })
   const controller = new AbortController()
   mock.mock.mockImplementation(async (_url, { signal }) => { controller.abort(); signal.throwIfAborted() })
   await assert.rejects(api.getOwnProducts('token', controller.signal), { name: 'AbortError' })

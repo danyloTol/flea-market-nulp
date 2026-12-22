@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { apiFetch } from '../src/api/http.ts'
+import { apiFetch, readJson, ApiError } from '../src/api/http.ts'
 import { getCategories, uploadProductImage } from '../src/api/products.ts'
 import { setUserBan } from '../src/api/moderation.ts'
 import { loadApi } from './load-api.mjs'
@@ -62,4 +62,32 @@ test('moderation keeps JSON headers and escapes the user ID', async t => {
     return Response.json({ user: { id: 'a/b' } })
   })
   assert.deepEqual(await setUserBan('token', 'a/b', true), { id: 'a/b' })
+})
+
+for (const status of [502, 503, 504]) {
+  test('gateway error keeps HTTP ' + status + ' without exposing HTML', async () => {
+    const response = new Response('<html>proxy details</html>', { status })
+    await assert.rejects(readJson(response), error =>
+      error instanceof ApiError && error.kind === 'http' &&
+      error.status === status && !error.message.includes('proxy details'))
+  })
+}
+
+test('request timeouts differ from deliberate cancellation', async t => {
+  const mock = t.mock.method(globalThis, 'fetch', async () => { throw new DOMException('slow', 'TimeoutError') })
+  await assert.rejects(apiFetch('/categories'), { kind: 'timeout', status: 0 })
+  const abort = new DOMException('cancelled', 'AbortError')
+  mock.mock.mockImplementation(async () => { throw abort })
+  await assert.rejects(apiFetch('/categories'), error => error === abort)
+})
+
+test('invalid successful JSON cannot masquerade as data', async () => {
+  for (const body of ['null', 'true', '<html>']) {
+    await assert.rejects(readJson(new Response(body)), { kind: 'invalid-response' })
+  }
+})
+
+test('client validation errors preserve the server message', async () => {
+  const response = Response.json({ message: 'Invalid category' }, { status: 400 })
+  await assert.rejects(readJson(response), { status: 400, kind: 'http', message: 'Invalid category' })
 })

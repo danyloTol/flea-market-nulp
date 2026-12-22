@@ -62,9 +62,9 @@ test('HTTP 500 and other non-404 failures remain errors', async (t) => {
 
 test('invalid JSON and network failures reject', async (t) => {
   const mock = t.mock.method(globalThis, 'fetch', async () => new Response('<html>'))
-  await assert.rejects(api.getProductDetails(product.id), SyntaxError)
+  await assert.rejects(api.getProductDetails(product.id), { name: 'ApiError', kind: 'invalid-response' })
   mock.mock.mockImplementation(async () => { throw new TypeError('Network error') })
-  await assert.rejects(api.getProductDetails(product.id), /Network error/)
+  await assert.rejects(api.getProductDetails(product.id), { name: 'ApiError', kind: 'network', status: 0 })
 })
 
 test('invalid response shapes reject before rendering the page', async (t) => {

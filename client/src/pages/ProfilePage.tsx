@@ -1,3 +1,4 @@
+import { ApiError } from '../api/http'
 import { useEffect, useRef, useState } from 'react'
 import {
   CalendarDays,
@@ -18,7 +19,7 @@ import {
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useTheme, type ThemePreference } from '../context/ThemeContext'
-import { changeProductStatus, deleteProfileProduct, getCurrentProfile, getOwnProducts, ProfileApiError, type CurrentProfile, type ProfileProduct } from '../api/profile'
+import { changeProductStatus, deleteProfileProduct, getCurrentProfile, getOwnProducts, type CurrentProfile, type ProfileProduct } from '../api/profile'
 
 export type StudentProfile = {
   name: string
@@ -627,7 +628,7 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
       },
       (error: unknown) => {
         if (controller.signal.aborted) return
-        if (error instanceof ProfileApiError && [401, 403, 404].includes(error.status)) onUnauthorized()
+        if (error instanceof ApiError && [401, 403, 404].includes(error.status)) onUnauthorized()
         else setProfileResult({ retry: retryProfile, error: true })
       },
     )
@@ -648,7 +649,7 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
       },
       (error: unknown) => {
         if (controller.signal.aborted) return
-        if (error instanceof ProfileApiError && [401, 403].includes(error.status)) onUnauthorized()
+        if (error instanceof ApiError && [401, 403].includes(error.status)) onUnauthorized()
         else setListingsResult({ retry: retryListings, error: true })
       },
     )
@@ -681,11 +682,11 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
       }
     } catch (error) {
       if (controller.signal.aborted) return
-      if (error instanceof ProfileApiError && error.status === 401) onUnauthorized()
+      if (error instanceof ApiError && error.status === 401) onUnauthorized()
       else {
-        setActionError(error instanceof ProfileApiError ? error.message : 'Не вдалося виконати дію. Спробуйте ще раз.')
+        setActionError(error instanceof ApiError ? error.message : 'Не вдалося виконати дію. Спробуйте ще раз.')
         // Recheck the profile because a 403 can indicate either a ban or lost ownership.
-        if (error instanceof ProfileApiError && error.status === 403) setRetryProfile((value) => value + 1)
+        if (error instanceof ApiError && error.status === 403) setRetryProfile((value) => value + 1)
       }
     } finally {
       if (!controller.signal.aborted) {

@@ -1,3 +1,4 @@
+import { ApiError } from '../api/http'
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Ban, CheckCircle2, LoaderCircle, ShieldAlert, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -5,7 +6,6 @@ import { useAuth } from '../context/AuthContext'
 import {
   deleteModerationUser,
   getModerationUsers,
-  ModerationApiError,
   setUserBan,
   type ModerationUser,
 } from '../api/moderation'
@@ -29,7 +29,7 @@ export default function ModerationPage() {
       const list = await getModerationUsers(token)
       setUsers(list)
     } catch (err) {
-      setError(err instanceof ModerationApiError ? err.message : 'Не вдалося завантажити користувачів')
+      setError(err instanceof ApiError ? err.message : 'Не вдалося завантажити користувачів')
     } finally {
       setLoading(false)
     }
@@ -50,7 +50,7 @@ export default function ModerationPage() {
         prev.map((item) => (item.id === target.id ? { ...item, bannedAt: updated.bannedAt } : item)),
       )
     } catch (err) {
-      setError(err instanceof ModerationApiError ? err.message : 'Не вдалося змінити статус бану')
+      setError(err instanceof ApiError ? err.message : 'Не вдалося змінити статус бану')
     } finally {
       setBusyId(null)
     }
@@ -66,7 +66,7 @@ export default function ModerationPage() {
       setUsers((prev) => prev.filter((item) => item.id !== targetId))
       setConfirmDeleteUser(null)
     } catch (err) {
-      setError(err instanceof ModerationApiError ? err.message : 'Не вдалося видалити користувача')
+      setError(err instanceof ApiError ? err.message : 'Не вдалося видалити користувача')
     } finally {
       setBusyId(null)
     }

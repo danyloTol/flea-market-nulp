@@ -1,3 +1,4 @@
+import { ApiError, ensureOk, invalidResponse, readJson } from './http.ts'
 import { authFetch } from './session.ts'
 
 export interface CurrentProfile {
@@ -22,34 +23,15 @@ export interface ProfileProduct {
   createdAt: string
 }
 
-export class ProfileApiError extends Error {
-  status: number
-
-  constructor(status: number, message: string) {
-    super(message)
-    this.name = 'ProfileApiError'
-    this.status = status
-  }
-}
-
 async function request(path: string, token: string, options: RequestInit = {}): Promise<Response> {
-  if (!token.trim()) throw new ProfileApiError(401, 'Увійдіть, щоб продовжити.')
+  if (!token.trim()) throw new ApiError(401, 'Увійдіть, щоб продовжити.')
   const response = await authFetch(path, token, options)
-  if (!response.ok) {
-    let message = 'Не вдалося виконати запит. Спробуйте ще раз.'
-    try {
-      const body: unknown = await response.json()
-      if (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string') {
-        message = body.message
-      }
-    } catch {}
-    throw new ProfileApiError(response.status, message)
-  }
+  await ensureOk(response)
   return response
 }
 
 function parseCurrentProfile(profile: unknown): CurrentProfile {
-  if (!profile || typeof profile !== 'object') throw new Error('Некоректна відповідь сервера')
+  if (!profile || typeof profile !== 'object') throw invalidResponse()
   const value = profile as Partial<CurrentProfile>
   if (
     typeof value.id !== 'string' ||
@@ -59,14 +41,14 @@ function parseCurrentProfile(profile: unknown): CurrentProfile {
     !(value.institute === null || typeof value.institute === 'string') ||
     (value.role !== undefined && value.role !== 'USER' && value.role !== 'MODERATOR')
   ) {
-    throw new Error('Некоректна відповідь сервера')
+    throw invalidResponse()
   }
   return value as CurrentProfile
 }
 
 export async function getCurrentProfile(token: string, signal?: AbortSignal): Promise<CurrentProfile> {
   const response = await request('/auth/me', token, { signal })
-  const profile: unknown = await response.json()
+  const profile: unknown = await readJson(response)
   return parseCurrentProfile(profile)
 }
 
@@ -93,7 +75,7 @@ export async function getOwnProducts(token: string, signal?: AbortSignal): Promi
   let totalPages = 1
   do {
     const response = await request(`/products/mine?page=${page}&limit=50`, token, { signal })
-    const body: unknown = await response.json()
+    const body: unknown = await readJson(response)
     if (
       !body ||
       typeof body !== 'object' ||
@@ -107,7 +89,7 @@ export async function getOwnProducts(token: string, signal?: AbortSignal): Promi
       !Number.isSafeInteger(body.pagination.totalPages) ||
       Number(body.pagination.totalPages) < 0
     ) {
-      throw new Error('Некоректна відповідь сервера')
+      throw invalidResponse()
     }
     for (const product of body.data) products.set(product.id, product)
     totalPages = Number(body.pagination.totalPages)
@@ -128,7 +110,7 @@ export async function changeProductStatus(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status }),
   })
-  const body: unknown = await response.json()
+  const body: unknown = await readJson(response)
   if (
     !body ||
     typeof body !== 'object' ||
@@ -137,7 +119,7 @@ export async function changeProductStatus(
     body.product.id !== id ||
     body.product.status !== status
   ) {
-    throw new Error('Некоректна відповідь сервера')
+    throw invalidResponse()
   }
   return body.product
 }

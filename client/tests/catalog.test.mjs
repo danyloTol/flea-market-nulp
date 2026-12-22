@@ -37,7 +37,7 @@ test('a deployment can point to a separate API base URL', async (t) => {
   const remoteApi = await loadApi('products', 'https://backend.example/api/')
   t.mock.method(globalThis, 'fetch', async (url) => {
     assert.equal(url, 'https://backend.example/api/products?page=1')
-    return Response.json({ data: [] })
+    return Response.json({ data: [], pagination: { totalPages: 0 } })
   })
   await remoteApi.getProducts('page=1')
 })
@@ -49,9 +49,9 @@ test('HTTP 500 rejects instead of appearing as an empty catalog', async (t) => {
 
 test('invalid JSON and network failures reject', async (t) => {
   const fetchMock = t.mock.method(globalThis, 'fetch', async () => new Response('<html>'))
-  await assert.rejects(api.getProducts('page=1'), SyntaxError)
+  await assert.rejects(api.getProducts('page=1'), { name: 'ApiError', kind: 'invalid-response' })
   fetchMock.mock.mockImplementation(async () => { throw new TypeError('Network error') })
-  await assert.rejects(api.getProducts('page=1'), /Network error/)
+  await assert.rejects(api.getProducts('page=1'), { name: 'ApiError', kind: 'network', status: 0 })
 })
 
 test('filter options include later pages, real UUIDs and unmodified locations', async (t) => {
