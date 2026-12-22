@@ -1,5 +1,5 @@
 import { ApiError } from '../api/http'
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertTriangle, Ban, CheckCircle2, LoaderCircle, ShieldAlert, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -12,67 +12,7 @@ import {
 
 export default function ModerationPage() {
   const { token, user, isAuthenticated } = useAuth()
-  const [users, setUsers] = useState<ModerationUser[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [busyId, setBusyId] = useState<string | null>(null)
-  const [confirmDeleteUser, setConfirmDeleteUser] = useState<ModerationUser | null>(null)
-
-  const loadUsers = useCallback(async () => {
-    if (!token || user?.role !== 'MODERATOR') {
-      setLoading(false)
-      return
-    }
-    setLoading(true)
-    setError(null)
-    try {
-      const list = await getModerationUsers(token)
-      setUsers(list)
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Не вдалося завантажити користувачів')
-    } finally {
-      setLoading(false)
-    }
-  }, [token, user?.role])
-
-  useEffect(() => {
-    void loadUsers()
-  }, [loadUsers])
-
-  async function handleToggleBan(target: ModerationUser) {
-    if (!token) return
-    const nextBanned = !target.bannedAt
-    setBusyId(target.id)
-    setError(null)
-    try {
-      const updated = await setUserBan(token, target.id, nextBanned)
-      setUsers((prev) =>
-        prev.map((item) => (item.id === target.id ? { ...item, bannedAt: updated.bannedAt } : item)),
-      )
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Не вдалося змінити статус бану')
-    } finally {
-      setBusyId(null)
-    }
-  }
-
-  async function handleConfirmDelete() {
-    if (!token || !confirmDeleteUser) return
-    const targetId = confirmDeleteUser.id
-    setBusyId(targetId)
-    setError(null)
-    try {
-      await deleteModerationUser(token, targetId)
-      setUsers((prev) => prev.filter((item) => item.id !== targetId))
-      setConfirmDeleteUser(null)
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Не вдалося видалити користувача')
-    } finally {
-      setBusyId(null)
-    }
-  }
-
-  if (!isAuthenticated || user?.role !== 'MODERATOR') {
+  if (!token || user?.role !== 'MODERATOR') {
     return (
       <div className="mx-auto flex min-h-[55vh] max-w-2xl items-center justify-center px-4 py-12">
         <div className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-8 text-center shadow-sm">
@@ -94,6 +34,73 @@ export default function ModerationPage() {
     )
   }
 
+  return <ModerationPanel key={token} token={token} />
+}
+
+function ModerationPanel({ token }: { token: string }) {
+  const [revision, setRevision] = useState(0)
+  const [users, setUsers] = useState<ModerationUser[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [confirmDeleteUser, setConfirmDeleteUser] = useState<ModerationUser | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    getModerationUsers(token, signal).then(
+      list => {
+        if (signal.aborted) return
+        setUsers(list)
+        setLoading(false)
+      },
+      err => {
+        if (signal.aborted) return
+        setError(err instanceof ApiError ? err.message : 'Не вдалося завантажити користувачів')
+        setLoading(false)
+      },
+    )
+    return () => controller.abort()
+  }, [token, revision])
+
+  function reload() {
+    setLoading(true)
+    setError(null)
+    setRevision(value => value + 1)
+  }
+
+  async function handleToggleBan(target: ModerationUser) {
+    const nextBanned = !target.bannedAt
+    setBusyId(target.id)
+    setError(null)
+    try {
+      const updated = await setUserBan(token, target.id, nextBanned)
+      setUsers((prev) =>
+        prev.map((item) => (item.id === target.id ? { ...item, bannedAt: updated.bannedAt } : item)),
+      )
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Не вдалося змінити статус бану')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!confirmDeleteUser) return
+    const targetId = confirmDeleteUser.id
+    setBusyId(targetId)
+    setError(null)
+    try {
+      await deleteModerationUser(token, targetId)
+      setUsers((prev) => prev.filter((item) => item.id !== targetId))
+      setConfirmDeleteUser(null)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Не вдалося видалити користувача')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -105,8 +112,8 @@ export default function ModerationPage() {
         </div>
         <button
           type="button"
-          onClick={() => void loadUsers()}
-          disabled={loading}
+          onClick={reload}
+          disabled={loading || busyId !== null}
           className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
         >
           Оновити список

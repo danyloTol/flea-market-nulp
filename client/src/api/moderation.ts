@@ -13,8 +13,8 @@ export interface ModerationUser {
   }
 }
 
-export async function getModerationUsers(token: string): Promise<ModerationUser[]> {
-  const response = await authFetch('/moderation/users', token)
+export async function getModerationUsers(token: string, signal?: AbortSignal): Promise<ModerationUser[]> {
+  const response = await authFetch('/moderation/users', token, { signal })
   const data = await readJson<{ users: ModerationUser[] }>(response)
   if (!Array.isArray(data.users)) throw invalidResponse()
   return data.users
