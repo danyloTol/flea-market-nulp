@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { GraduationCap, LogOut, Menu, Moon, Plus, Search, Sun, UserRound, X } from 'lucide-react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { GraduationCap, Heart, LogOut, Menu, Moon, Plus, Search, Sun, UserRound, X } from 'lucide-react'
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth, type AuthUser } from '../../context/AuthContext'
 import { useTheme } from '../../context/ThemeContext'
 
@@ -191,7 +191,7 @@ export default function Navbar() {
             <GraduationCap aria-hidden="true" className="size-5" strokeWidth={1.8} />
           </span>
           <span className="whitespace-nowrap text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-base">
-            FleaMarket <span className="text-[#244393] dark:text-blue-400">NULP</span>
+              FleaMarket <span className="hidden text-[#244393] min-[380px]:inline dark:text-blue-400">NULP</span>
           </span>
         </Link>
 
@@ -211,6 +211,10 @@ export default function Navbar() {
 
         <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
           <ThemeToggleButton />
+          <NavLink to="/favorites" onClick={closeMenu} aria-label="Обране" title="Обране"
+            className={`group inline-flex size-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:text-red-500 aria-[current=page]:text-red-500 dark:border-slate-700 dark:text-slate-200 ${focusRing}`}>
+            <Heart aria-hidden="true" className="size-5 group-aria-[current=page]:fill-current" />
+          </NavLink>
           <Link
             to="/create"
             onClick={closeMenu}

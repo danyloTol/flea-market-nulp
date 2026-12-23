@@ -5,6 +5,7 @@ import Navbar from './components/layout/Navbar'
 import Footer from './components/layout/Footer'
 import HomePage from './pages/HomePage'
 import CatalogPage from './pages/CatalogPage'
+import FavoritesPage from './pages/FavoritesPage'
 import AuthPage from './pages/AuthPage'
 import CreateListingPage from './pages/CreateListingPage'
 import ProductDetailPage from './pages/ProductDetailPage'
@@ -22,6 +23,7 @@ function App() {
               <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/catalog" element={<CatalogPage />} />
+                <Route path="/favorites" element={<FavoritesPage />} />
                 <Route path="/product/:id" element={<ProductDetailPage />} />
                 <Route path="/login" element={<AuthPage />} />
                 <Route path="/create" element={<CreateListingPage />} />

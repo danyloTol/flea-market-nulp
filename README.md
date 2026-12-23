@@ -15,6 +15,19 @@ FleaMarket NULP is a student marketplace for Lviv Polytechnic National Universit
 
 Sold items remain in the seller’s profile and disappear from the active catalog.
 
+## Favorites (portfolio branch)
+
+Sign in and select the heart on a listing to save it to your account. Open
+**Обране** in the navigation bar (`/favorites`) to see saved items, newest
+first, 12 per page. Select the heart again to remove an item. Sold listings
+remain marked **Продано**. A seller ban hides their listings until the ban
+is lifted. Deleting a listing or account removes its related favorites.
+
+For an existing development database, follow step 3 below before starting
+the updated server. The `20261223170000_add_favorites` migration adds an empty
+table without modifying existing listings. The composite primary key prevents
+duplicate saves for the same account and listing.
+
 ## Local development
 
 These instructions target the portfolio branch. Use Node.js 24 or newer, npm
