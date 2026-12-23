@@ -104,8 +104,12 @@ async function respond(event) {
   if (url.pathname.startsWith('/api/favorites')) {
     assert.equal(event.request.headers.Authorization ?? event.request.headers.authorization, 'Bearer browser-test-token-' + account)
     if (url.pathname === '/api/favorites') {
-      const data = products.filter(item => saved.has(account + ':' + item.id))
-      return fulfill({ data, pagination: { page: 1, limit: 50, total: data.length, totalPages: data.length ? 1 : 0 } })
+      const page = Number(query.get('page'))
+      const limit = Number(query.get('limit'))
+      const items = products.filter(item => saved.has(account + ':' + item.id))
+      const data = items.slice((page - 1) * limit, page * limit)
+        .map(item => item.id === 'listing-13' ? { ...item, status: 'SOLD' } : item)
+      return fulfill({ data, pagination: { page, limit, total: items.length, totalPages: Math.ceil(items.length / limit) } })
     }
     const key = account + ':' + url.pathname.split('/').at(-1)
     if (event.request.method === 'POST') saved.add(key)
@@ -295,6 +299,26 @@ try {
     assert.equal(await evaluate('location.pathname'), '/catalog')
     assert(await evaluate('document.querySelector("article").textContent.includes("Фото відсутнє")'))
     assert.equal(await evaluate('document.querySelector("article a").getAttribute("href")'), '/product/listing-1')
+  })
+  await test('favorites page protects guest access and handles sold items and shrinking pages', async () => {
+    await navigate('/favorites?page=2')
+    await waitFor('location.pathname === "/login"')
+    assert.equal((await params()).get('next'), '/favorites?page=2')
+    authenticated = true
+    await navigate()
+    await evaluate(`document.querySelector('a[href="/favorites"]').click()`)
+    await waitFor('document.querySelector("main a[href=\'/catalog\']")')
+    for (const item of products.slice(0, 13)) saved.add(account + ':' + item.id)
+    await navigate('/favorites')
+    await waitFor('document.querySelectorAll("article").length === 12')
+    await click('Наступна')
+    await waitFor('document.querySelector("article")?.textContent.includes("Продано")')
+    await evaluate('document.querySelector("article button").click()')
+    await waitFor('location.search === "" && document.querySelectorAll("article").length === 12')
+    assert.equal(saved.size, 12)
+    saved.clear()
+    authenticated = false
+    await navigate()
   })
   await test('catalog preserves dark mode and its saved preference', async () => {
     const lightBackground = await evaluate('getComputedStyle(document.querySelector("article")).backgroundColor')
