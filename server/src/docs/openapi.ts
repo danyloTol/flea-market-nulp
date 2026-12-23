@@ -16,6 +16,7 @@ export const openApi = {
     { name: 'Health', description: 'API availability' },
     { name: 'Auth', description: 'Accounts and sessions' },
     { name: 'Products', description: 'Public catalog and listing management' },
+    { name: 'Favorites', description: 'Personal saved listings' },
     { name: 'Categories', description: 'Listing categories' },
     { name: 'Upload', description: 'Listing photos' },
     { name: 'Moderation', description: 'Account management for moderators' },

@@ -35,7 +35,41 @@ function productResult(product: object) {
   };
 }
 
+const favoriteId = [{ name: 'productId', in: 'path', required: true, schema: uuid }];
+
 export const productPaths = {
+  '/favorites': {
+    get: {
+      tags: ['Favorites'], operationId: 'getFavorites', security, parameters: pagination,
+      summary: 'List my saved listings, most recently saved first',
+      description: 'Sold listings remain visible. Listings from banned sellers are hidden.',
+      responses: {
+        200: jsonResponse('My favorites.', list(schemaRef('CatalogProduct'), true)),
+        ...protectedErrors,
+      },
+    },
+  },
+  '/favorites/{productId}': {
+    post: {
+      tags: ['Favorites'], operationId: 'addFavorite', security, parameters: favoriteId,
+      summary: 'Save an active listing',
+      responses: {
+        204: { description: 'Saved or already in favorites.' },
+        400: responseRef('BadRequest'),
+        404: jsonResponse('Listing missing, sold or hidden.', schemaRef('Message')),
+        ...protectedErrors,
+      },
+    },
+    delete: {
+      tags: ['Favorites'], operationId: 'removeFavorite', security, parameters: favoriteId,
+      summary: 'Remove a listing from my favorites',
+      responses: {
+        204: { description: 'Removed or already absent.' },
+        400: responseRef('BadRequest'),
+        ...protectedErrors,
+      },
+    },
+  },
   '/categories': {
     get: {
       tags: ['Categories'], operationId: 'getCategories',
