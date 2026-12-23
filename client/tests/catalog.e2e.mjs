@@ -87,22 +87,36 @@ const count = () => evaluate('document.querySelectorAll("article").length')
 const params = async () => new URLSearchParams(await evaluate('location.search'))
 
 let authenticated = false
+let account = 'student-id'
+const saved = new Set()
 async function respond(event) {
   const url = new URL(event.request.url)
   const query = url.searchParams
   const fulfill = (body, status = 200) => send('Fetch.fulfillRequest', {
     requestId: event.requestId, responseCode: status,
     responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
-    body: Buffer.from(JSON.stringify(body)).toString('base64'),
+    body: status === 204 ? '' : Buffer.from(JSON.stringify(body)).toString('base64'),
   })
   if (url.pathname.endsWith('/auth/refresh')) {
     assert.equal(event.request.method, 'POST')
-    return authenticated ? fulfill({ token: 'browser-test-token' }) : fulfill({}, 401)
+    return authenticated ? fulfill({ token: 'browser-test-token-' + account }) : fulfill({}, 401)
+  }
+  if (url.pathname.startsWith('/api/favorites')) {
+    assert.equal(event.request.headers.Authorization ?? event.request.headers.authorization, 'Bearer browser-test-token-' + account)
+    if (url.pathname === '/api/favorites') {
+      const data = products.filter(item => saved.has(account + ':' + item.id))
+      return fulfill({ data, pagination: { page: 1, limit: 50, total: data.length, totalPages: data.length ? 1 : 0 } })
+    }
+    const key = account + ':' + url.pathname.split('/').at(-1)
+    if (event.request.method === 'POST') saved.add(key)
+    else if (event.request.method === 'DELETE') saved.delete(key)
+    else assert.fail('Unexpected favorite method')
+    return fulfill(null, 204)
   }
   assert.equal(event.request.method, 'GET', 'Browser checks must not mutate data')
   const student = { id: 'student-id', name: 'Тестовий студент', email: 'student@example.org',
     telegram: null, institute: 'ІКНІ', role: browserRole }
-  if (url.pathname.endsWith('/auth/me')) return fulfill(student)
+  if (url.pathname.endsWith('/auth/me')) return fulfill({ ...student, id: account })
   if (url.pathname.endsWith('/categories')) return fulfill({ data: categories })
   if (url.pathname.endsWith('/moderation/users')) return fulfill({ users: [{ ...student,
     bannedAt: null, createdAt: '2026-12-01T12:00:00.000Z', _count: { products: 0 } }] })
@@ -253,9 +267,31 @@ try {
       assert.equal(await count(), 12)
     }
   })
-  await test('existing card supports favorites and missing images', async () => {
+  await test('favorites require login, persist across reloads and stay private to each account', async () => {
+    const heart = 'document.querySelector("article button")'
+    const check = value => waitFor(heart + '?.disabled === false && ' + heart + '.getAttribute("aria-pressed") === "' + value + '"')
+    const original = await evaluate('location.pathname + location.search')
     await evaluate('document.querySelector("article button").click()')
-    assert.equal(await evaluate('document.querySelector("article button").getAttribute("aria-pressed")'), 'true')
+    await waitFor('location.pathname === "/login"')
+    assert.equal((await params()).get('next'), original)
+    authenticated = true
+    await navigate()
+    await check(false)
+    await evaluate(heart + '.click()')
+    await check(true)
+    await navigate()
+    await check(true)
+    account = 'other'
+    await navigate()
+    await check(false)
+    account = 'student-id'
+    await navigate()
+    await check(true)
+    await evaluate(heart + '.click()')
+    await check(false)
+    assert.equal(saved.size, 0)
+    authenticated = false
+    await navigate()
     assert.equal(await evaluate('location.pathname'), '/catalog')
     assert(await evaluate('document.querySelector("article").textContent.includes("Фото відсутнє")'))
     assert.equal(await evaluate('document.querySelector("article a").getAttribute("href")'), '/product/listing-1')

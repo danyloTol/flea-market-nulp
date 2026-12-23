@@ -1,4 +1,5 @@
 import { ApiError } from '../../api/http'
+import { useFavorites } from '../../hooks/useFavorites'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { MapPin, Heart, ImageOff, LoaderCircle } from 'lucide-react'
@@ -67,7 +68,7 @@ export default function ProductCatalog({ title }: { title: string }) {
   const [result, setResult] = useState<CatalogResult | null>(null)
   const [optionsResult, setOptionsResult] = useState<OptionsResult | null>(null)
   const [retry, setRetry] = useState(0)
-  const [favorites, setFavorites] = useState<string[]>([])
+  const favorites = useFavorites()
   const requestKey = `${retry}:${query}`
   const options = optionsResult?.retry === retry ? optionsResult.options : null
   const optionsError = optionsResult?.retry === retry && optionsResult.error
@@ -133,12 +134,6 @@ export default function ProductCatalog({ title }: { title: string }) {
     setSearchParams(next)
   }
 
-  const toggleFavorite = (id: string) => {
-    setFavorites((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    )
-  }
-
   const isCurrentResult = result?.key === requestKey
   const errorMessage = isCurrentResult && result.status === 'error' ? result.message : optionsError
   const hasError = Boolean(errorMessage)
@@ -169,6 +164,12 @@ export default function ProductCatalog({ title }: { title: string }) {
             )}
           </div>
 
+          {favorites.error && (
+            <p role="alert" className="mb-4 text-sm text-red-700 dark:text-red-300">
+              {favorites.error}{' '}
+              {favorites.reload && <button type="button" className="underline" onClick={favorites.reload}>Повторити</button>}
+            </p>
+          )}
           {hasError ? (
             <div role="alert" className="rounded-2xl border border-gray-200 bg-white px-4 py-10 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-12">
               <p className="text-base font-medium text-gray-900 dark:text-slate-100">Не вдалося завантажити каталог</p>
@@ -198,7 +199,7 @@ export default function ProductCatalog({ title }: { title: string }) {
           ) : (
             <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {products.map((product) => {
-                const isFav = favorites.includes(product.id)
+                const isFav = favorites.has(product.id)
                 const publishedAt = new Date(product.createdAt)
                 const hasValidDate = !Number.isNaN(publishedAt.getTime())
 
@@ -214,7 +215,8 @@ export default function ProductCatalog({ title }: { title: string }) {
 
                       <button
                         type="button"
-                        onClick={() => toggleFavorite(product.id)}
+                        disabled={favorites.disabled(product.id)}
+                        onClick={() => void favorites.toggle(product.id)}
                         aria-label={isFav ? 'Видалити з обраного' : 'Додати в обране'}
                         aria-pressed={isFav}
                         className="absolute top-3 right-3 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/85 text-gray-700 shadow-xs backdrop-blur-xs transition-colors hover:bg-white dark:bg-slate-900/85 dark:text-slate-200 dark:hover:bg-slate-900"

@@ -51,7 +51,8 @@ export default function AuthPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   // Allow only known internal destinations after sign-in.
-  const redirectAfterLogin = searchParams.get('next') === '/create' ? '/create' : '/';
+  const next = searchParams.get('next') ?? '/';
+  const redirectAfterLogin = ['/create', '/', '/catalog'].includes(next.split('?')[0]) ? next : '/';
 
   useEffect(() => {
     if (isAuthenticated) {
