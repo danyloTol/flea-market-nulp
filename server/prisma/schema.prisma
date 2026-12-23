@@ -30,6 +30,7 @@ model User {
 
   products     Product[]
   sessions     Session[]
+  favorites    Favorite[]
 
   @@map("users")
 }
@@ -75,5 +76,21 @@ model Product {
   categoryId  String
   category    Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
+  favorites   Favorite[]
+
   @@map("products")
+}
+
+model Favorite {
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+  @@index([productId])
+  @@index([userId, createdAt, productId])
+  @@map("favorites")
 }
