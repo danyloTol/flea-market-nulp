@@ -2,6 +2,7 @@ import { ApiError, ensureOk, invalidResponse, readJson } from './http.ts'
 import { authFetch } from './session.ts'
 
 export interface CurrentProfile {
+  avatarUrl?: string | null
   id: string
   name: string
   email: string
@@ -37,6 +38,7 @@ function parseCurrentProfile(profile: unknown): CurrentProfile {
     typeof value.id !== 'string' ||
     typeof value.name !== 'string' ||
     typeof value.email !== 'string' ||
+    (value.avatarUrl != null && typeof value.avatarUrl !== 'string') ||
     !(value.telegram === null || typeof value.telegram === 'string') ||
     !(value.institute === null || typeof value.institute === 'string') ||
     (value.role !== undefined && value.role !== 'USER' && value.role !== 'MODERATOR')

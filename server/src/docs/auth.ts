@@ -29,7 +29,43 @@ function credentials(schema: 'LoginRequest' | 'RegisterRequest') {
 
 const signInGuide = 'Use a test account. The browser stores the refresh cookie for up to 14 days. Copy the returned token into Authorize → bearerAuth to call protected endpoints.';
 
+const avatarResponses = {
+  200: jsonResponse('Current avatar URL or null after removal.', {
+    type: 'object', required: ['avatarUrl'],
+    properties: { avatarUrl: { type: 'string', format: 'uri', nullable: true } },
+  }),
+  401: responseRef('Unauthorized'),
+  403: responseRef('Forbidden'),
+  404: responseRef('NotFound'),
+  409: jsonResponse('Profile changed. Reload before retrying.', schemaRef('Message')),
+  500: responseRef('ServerError'),
+  503: responseRef('SessionUnavailable'),
+};
+
 export const authPaths = {
+  '/users/me/avatar': {
+    put: {
+      tags: ['Auth'], operationId: 'replaceAvatar', security: [{ bearerAuth: [] }],
+      summary: 'Set a 512 × 512 avatar from a JPEG, PNG or WebP under 5 MiB',
+      requestBody: {
+        required: true,
+        content: { 'multipart/form-data': { schema: {
+          type: 'object', required: ['image'], properties: { image: { type: 'string', format: 'binary' } },
+        } } },
+      },
+      responses: {
+        ...avatarResponses,
+        400: responseRef('BadRequest'),
+        413: jsonResponse('File too large.', schemaRef('Message')),
+        415: jsonResponse('Unsupported image.', schemaRef('Message')),
+        502: jsonResponse('Avatar upload failed.', schemaRef('Message')),
+      },
+    },
+    delete: {
+      tags: ['Auth'], operationId: 'removeAvatar', security: [{ bearerAuth: [] }],
+      summary: 'Remove your avatar', responses: avatarResponses,
+    },
+  },
   '/auth/register': {
     post: {
       tags: ['Auth'],

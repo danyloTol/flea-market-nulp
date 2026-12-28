@@ -43,7 +43,7 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
       data,
       select: {
         id: true, name: true, email: true, telegram: true,
-        institute: true, createdAt: true, role: true,
+        institute: true, createdAt: true, role: true, avatarUrl: true,
       },
     });
     res.json(profile);

@@ -18,7 +18,7 @@ const seller = {
   telegram: { type: 'string', nullable: true, example: '@example_student' },
   institute: { type: 'string', nullable: true, example: 'IKNI' },
 };
-const account = { ...seller, email, role: ref('Role') };
+const account = { ...seller, email, role: ref('Role'), avatarUrl: { type: 'string', format: 'uri', nullable: true } };
 const moderation = {
   id, name, email, role: ref('Role'),
   bannedAt: { ...createdAt, nullable: true },

@@ -30,7 +30,7 @@ interface AuthApiResponse {
     id?: string;
     name?: string;
     email?: string;
-    avatarUrl?: string;
+    avatarUrl?: string | null;
     role?: 'USER' | 'MODERATOR';
   };
 }
