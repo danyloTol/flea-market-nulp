@@ -15,6 +15,12 @@ FleaMarket NULP is a student marketplace for Lviv Polytechnic National Universit
 
 Sold items remain in the seller’s profile and disappear from the active catalog.
 
+## Account settings (portfolio branch)
+
+Apply the `20261228150000_add_profile_settings` migration before starting the updated API. Open the settings tab in your profile to edit your name, institute, Telegram, contact visibility, avatar and password. Email and Telegram are public on listing details by default. Catalog and favorites summaries omit both contacts.
+
+Changing the password revokes all sessions, including the current one. Account deletion requires the current password and permanently removes the account, its listings, saved items and sessions. Avatar cleanup is best effort. Listing images remain in Cloudinary.
+
 ## Editing listings
 
 Owners can open `/product/:id/edit` from their profile. The editor sends only changed fields to `PATCH /api/products/:id` and skips the request if nothing changed. Status changes use a separate endpoint.
