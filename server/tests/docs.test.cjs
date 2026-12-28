@@ -35,7 +35,7 @@ const { openApi } = require('../dist/docs/openapi')
 test('OpenAPI matches Express operations and declares unique IDs and path parameters', () => {
   const expected = ['get /health']
   const routers = {
-    auth: 'auth', products: 'product', categories: 'category',
+    auth: 'auth', users: 'user', products: 'product', categories: 'category',
     upload: 'upload', moderation: 'moderation', favorites: 'favorite',
   }
   for (const [prefix, moduleName] of Object.entries(routers)) {
@@ -97,7 +97,7 @@ test('Swagger distinguishes bearer access from browser-managed session cookies',
   const logout = paths['/auth/logout'].post
   assert.deepEqual(logout.security, [{ refreshCookie: [] }, {}])
   assert.equal(logout.responses[204].content, undefined)
-  assert.equal(schemas.RegisterRequest.properties.password.minLength, 6)
+  assert.equal(schemas.RegisterRequest.properties.password.minLength, 8)
   for (const [action, status] of [['register', 201], ['login', 200], ['refresh', 200], ['logout', 204]]) {
     const operation = paths['/auth/' + action].post
     assert.ok(operation.responses[status].headers['Set-Cookie'])

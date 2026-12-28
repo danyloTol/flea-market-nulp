@@ -20,6 +20,27 @@ function match(where) {
 }
 const db = {
   user: {
+    delete({ where }) {
+      assert.deepEqual(where, { id: user.id, bannedAt: null, passwordHash: user.passwordHash })
+      user = null
+      sessions.length = 0
+      return { avatarPublicId: null }
+    },
+    update({ where, data, select }) {
+      if (data.sessions) {
+        assert.equal(where.passwordHash, user.passwordHash)
+        assert.equal(where.id, user.id)
+        user.passwordHash = data.passwordHash
+        const edit = data.sessions.updateMany
+        for (const row of sessions) {
+          if (row.userId === user.id && row.revokedAt === edit.where.revokedAt) Object.assign(row, edit.data)
+        }
+        return { id: user.id }
+      }
+      assert.deepEqual(where, { id: user.id, bannedAt: null })
+      Object.assign(user, data)
+      return Object.fromEntries(Object.keys(select).map(key => [key, user[key]]))
+    },
     findUnique: ({ where }) => user && (where.id === user.id || where.email === user.email) ? user : null,
     create({ data }) {
       const { sessions: nested, passwordHash, ...fields } = data
@@ -49,6 +70,7 @@ before(async () => {
   }
   const app = express()
   app.use(express.json(), require('../dist/routes/authRoutes').default)
+  app.use('/api/users', require('../dist/routes/userRoutes').default)
   server = app.listen(0, '127.0.0.1')
   await require('node:events').once(server, 'listening')
   base = 'http://127.0.0.1:' + server.address().port
@@ -72,6 +94,117 @@ async function issue(path = '/register', cookie) {
   assert.equal(body.user?.passwordHash, undefined)
   return { cookie: raw, token: body.token }
 }
+
+const patchProfile = (token, body) => fetch(base + '/api/users/me', {
+  method: 'PATCH',
+  headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+  body: JSON.stringify(body),
+})
+
+test('profile updates normalize contacts, preserve omitted fields and clear optional values', async () => {
+  const { token } = await issue()
+  const response = await patchProfile(token, {
+    name: '  Данило ', telegram: 'https://t.me/student_nulp/', institute: ' ІКНІ ',
+  })
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), {
+    id: user.id, email: credentials.email, name: 'Данило', role: 'USER',
+    telegram: '@student_nulp', institute: 'ІКНІ',
+  })
+  const cleared = await patchProfile(token, { telegram: null, institute: ' ' })
+  assert.equal(cleared.status, 200)
+  assert.equal(user.name, 'Данило')
+  assert.equal(user.telegram, null)
+  assert.equal(user.institute, null)
+})
+
+test('profile visibility accepts only boolean values and preserves private contacts', async () => {
+  const { token } = await issue()
+  assert.equal((await patchProfile(token, { showEmail: 'false' })).status, 400)
+  const result = await patchProfile(token, { showEmail: false, showTelegram: true })
+  const profile = await result.json()
+  assert.equal(profile.showEmail, false)
+  assert.equal(profile.showTelegram, true)
+  assert.equal(profile.email, credentials.email)
+})
+
+test('invalid and protected fields reject the entire profile update', async () => {
+  const { token } = await issue()
+  const initial = { ...user }
+  for (const body of [
+    {}, [], { name: ' ' }, { name: null }, { name: 'x'.repeat(81) },
+    { institute: 'x'.repeat(121) }, { telegram: 'https://example.org/user' },
+    { telegram: 42 }, { institute: {} },
+    ...['role', 'email', 'id', 'userId', 'passwordHash', 'bannedAt', 'avatarUrl']
+      .map(key => ({ name: 'Changed', [key]: 'other' })),
+  ]) {
+    assert.equal((await patchProfile(token, body)).status, 400)
+    assert.deepEqual(user, initial)
+  }
+})
+
+test('profile changes require an active session and an unblocked account', async () => {
+  const { token } = await issue()
+  const body = { name: 'Changed' }
+  assert.equal((await patchProfile(null, body)).status, 401)
+  user.bannedAt = new Date()
+  assert.equal((await patchProfile(token, body)).status, 403)
+  user.bannedAt = null
+  sessions[0].revokedAt = new Date()
+  assert.equal((await patchProfile(token, body)).status, 401)
+  assert.equal(user.name, credentials.name)
+})
+
+test('account deletion requires the current password and cannot target another user', async () => {
+  const { token, cookie } = await issue()
+  const remove = body => fetch(base + '/api/users/me', {
+    method: 'DELETE', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const currentPassword = credentials.password
+  assert.equal((await remove({})).status, 400)
+  assert.equal((await remove({ currentPassword, id: 'other' })).status, 400)
+  assert.equal((await remove({ currentPassword: 'wrong' })).status, 403)
+  assert.equal((await me(token)).status, 200)
+  const response = await remove({ currentPassword })
+  assert.equal(response.status, 204)
+  assert.match(response.headers.get('set-cookie'), /^refreshToken=;/)
+  assert.equal((await me(token)).status, 401)
+  assert.equal((await post('/refresh', cookie)).status, 401)
+  assert.equal((await post('/login', '', credentials)).status, 401)
+})
+
+test('registration enforces new password limits while legacy passwords still work at login', async () => {
+  for (const password of ['1234567', ' 1234567 ', 'ї'.repeat(37), '😀'.repeat(4)]) {
+    assert.equal((await post('/register', '', { ...credentials, password })).status, 400)
+  }
+  assert.equal((await post('/register', '', { ...credentials, password: '12345678' })).status, 201)
+  user.passwordHash = await require('bcrypt').hash('legacy', 4)
+  assert.equal((await post('/login', '', { ...credentials, password: 'legacy' })).status, 200)
+})
+
+test('changing password requires proof and revokes both access and refresh on all devices', async () => {
+  const first = await issue()
+  const second = await issue('/login')
+  const change = (currentPassword, newPassword) => fetch(base + '/api/users/me/password', {
+    method: 'PATCH', headers: { Authorization: 'Bearer ' + first.token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  })
+  const next = randomUUID()
+  assert.equal((await change('wrong', next)).status, 403)
+  for (const weak of ['short', 'ї'.repeat(37), credentials.password]) {
+    assert.equal((await change(credentials.password, weak)).status, 400)
+  }
+  const result = await change(credentials.password, next)
+  assert.equal(result.status, 204)
+  assert.match(result.headers.get('set-cookie'), /^refreshToken=;.*Path=\/api\/auth/)
+  for (const device of [first, second]) {
+    assert.equal((await me(device.token)).status, 401)
+    assert.equal((await post('/refresh', device.cookie)).status, 401)
+  }
+  assert.equal((await post('/login', '', credentials)).status, 401)
+  assert.equal((await post('/login', '', { ...credentials, password: next })).status, 200)
+})
 
 test('registration issues a 15-minute JWT and stores only a hash for 14 days', async () => {
   const start = Date.now()

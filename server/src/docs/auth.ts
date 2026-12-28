@@ -29,7 +29,62 @@ function credentials(schema: 'LoginRequest' | 'RegisterRequest') {
 
 const signInGuide = 'Use a test account. The browser stores the refresh cookie for up to 14 days. Copy the returned token into Authorize → bearerAuth to call protected endpoints.';
 
+const avatarResponses = {
+  200: jsonResponse('Current avatar URL or null after removal.', {
+    type: 'object', required: ['avatarUrl'],
+    properties: { avatarUrl: { type: 'string', format: 'uri', nullable: true } },
+  }),
+  401: responseRef('Unauthorized'),
+  403: responseRef('Forbidden'),
+  404: responseRef('NotFound'),
+  409: jsonResponse('Profile changed. Reload before retrying.', schemaRef('Message')),
+  500: responseRef('ServerError'),
+  503: responseRef('SessionUnavailable'),
+};
+
 export const authPaths = {
+  '/users/me/password': {
+    patch: {
+      tags: ['Auth'], operationId: 'changePassword', security: [{ bearerAuth: [] }],
+      summary: 'Change password and revoke all sessions including this one',
+      requestBody: { required: true, content: { 'application/json': { schema: {
+        type: 'object', required: ['currentPassword', 'newPassword'], additionalProperties: false,
+        properties: {
+          currentPassword: { type: 'string', format: 'password' },
+          newPassword: { type: 'string', format: 'password', minLength: 8, description: 'Maximum 72 UTF-8 bytes.' },
+        },
+      } } } },
+      responses: {
+        204: { description: 'Password changed. Sign in again.' },
+        400: responseRef('BadRequest'), 401: responseRef('Unauthorized'),
+        403: jsonResponse('Incorrect password or blocked account.', schemaRef('Message')),
+        500: responseRef('ServerError'), 503: responseRef('SessionUnavailable'),
+      },
+    },
+  },
+  '/users/me/avatar': {
+    put: {
+      tags: ['Auth'], operationId: 'replaceAvatar', security: [{ bearerAuth: [] }],
+      summary: 'Set a 512 × 512 avatar from a JPEG, PNG or WebP under 5 MiB',
+      requestBody: {
+        required: true,
+        content: { 'multipart/form-data': { schema: {
+          type: 'object', required: ['image'], properties: { image: { type: 'string', format: 'binary' } },
+        } } },
+      },
+      responses: {
+        ...avatarResponses,
+        400: responseRef('BadRequest'),
+        413: jsonResponse('File too large.', schemaRef('Message')),
+        415: jsonResponse('Unsupported image.', schemaRef('Message')),
+        502: jsonResponse('Avatar upload failed.', schemaRef('Message')),
+      },
+    },
+    delete: {
+      tags: ['Auth'], operationId: 'removeAvatar', security: [{ bearerAuth: [] }],
+      summary: 'Remove your avatar', responses: avatarResponses,
+    },
+  },
   '/auth/register': {
     post: {
       tags: ['Auth'],
@@ -64,6 +119,59 @@ export const authPaths = {
         401: jsonResponse('Incorrect email or password.', schemaRef('Message')),
         403: responseRef('Forbidden'),
         500: responseRef('ServerError'),
+      },
+    },
+  },
+  '/users/me': {
+    delete: {
+      tags: ['Auth'], operationId: 'deleteAccount', security: [{ bearerAuth: [] }],
+      summary: 'Permanently delete your account, listings, favorites and sessions',
+      description: 'Listing image files remain in cloud storage. Avatar cleanup is best effort.',
+      requestBody: { required: true, content: { 'application/json': { schema: {
+        type: 'object', required: ['currentPassword'], additionalProperties: false,
+        properties: { currentPassword: { type: 'string', format: 'password' } },
+      } } } },
+      responses: {
+        204: { description: 'Account deleted.' },
+        400: responseRef('BadRequest'), 401: responseRef('Unauthorized'),
+        403: jsonResponse('Incorrect password or blocked account.', schemaRef('Message')),
+        500: responseRef('ServerError'), 503: responseRef('SessionUnavailable'),
+      },
+    },
+    patch: {
+      tags: ['Auth'],
+      operationId: 'updateProfile',
+      summary: 'Edit your own profile',
+      description: 'Only supplied fields change. Values are trimmed. Null or blank clears Telegram or institute.',
+      security: [{ bearerAuth: [] }],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object', minProperties: 1, additionalProperties: false,
+              properties: {
+                name: { type: 'string', minLength: 1, maxLength: 80, example: 'Данило' },
+                institute: { type: 'string', nullable: true, maxLength: 120 },
+                showEmail: { type: 'boolean', description: 'Expose email on listing details.' },
+                showTelegram: { type: 'boolean', description: 'Expose Telegram on listing details.' },
+                telegram: {
+                  type: 'string', nullable: true, example: '@student_nulp',
+                  description: 'Username (5–32 characters), @username or public t.me / telegram.me URL. Stored as @username.',
+                },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        200: jsonResponse('Updated profile.', schemaRef('Profile')),
+        400: responseRef('BadRequest'),
+        401: responseRef('Unauthorized'),
+        403: responseRef('Forbidden'),
+        404: responseRef('NotFound'),
+        500: responseRef('ServerError'),
+        503: responseRef('SessionUnavailable'),
       },
     },
   },

@@ -19,6 +19,12 @@ export function forgetSession() {
   active = null
 }
 
+export function endRevokedSession(token: string) {
+  if (active?.initial !== token) return
+  forgetSession()
+  channel?.postMessage('changed')
+}
+
 // Serialize cookie changes between tabs where Web Locks are available.
 function withAuthLock<T>(task: () => Promise<T>): Promise<T> {
   return navigator.locks ? navigator.locks.request('fmn-auth', task) : task()

@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
+import { passwordHint, validNewPassword } from '../services/passwordPolicy';
 import { generateAccessToken, generateRefreshToken, hashRefreshToken } from '../services/authTokens';
 import prisma from '../prisma';
 import { AuthRequest } from '../middleware/authMiddleware';
 
 const SALT_ROUNDS = 10;
 
-const refreshCookieOptions = {
+export const refreshCookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
   sameSite: 'lax',
@@ -113,9 +114,9 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     const cleanEmail = String(email).trim().toLowerCase();
     const cleanName = String(name).trim();
 
-    if (password.length < 6) {
+    if (!validNewPassword(password)) {
       res.status(400).json({
-        message: 'Пароль повинен містити щонайменше 6 символів',
+        message: passwordHint,
       });
       return;
     }
@@ -147,6 +148,8 @@ export const register = async (req: Request, res: Response): Promise<void> => {
         id: true,
         email: true,
         name: true,
+        avatarUrl: true,
+        showEmail: true, showTelegram: true,
         telegram: true,
         institute: true,
         createdAt: true,
@@ -201,6 +204,16 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
     const session = prepareSession();
     await prisma.session.create({ data: { ...session.data, userId: user.id } });
+    // Password changes can finish while bcrypt is verifying the old password.
+    const stillValid = await prisma.user.findUnique({
+      where: { id: user.id, passwordHash: user.passwordHash, bannedAt: null },
+      select: { id: true },
+    });
+    if (!stillValid) {
+      await prisma.session.deleteMany({ where: { id: session.data.id } });
+      res.status(401).json({ message: 'Дані акаунта змінилися. Увійдіть повторно' });
+      return;
+    }
     const token = issueTokens(res, user.id, session);
 
     res.status(200).json({
@@ -210,6 +223,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         id: user.id,
         email: user.email,
         name: user.name,
+        avatarUrl: user.avatarUrl,
         telegram: user.telegram,
         institute: user.institute,
         role: user.role,  
@@ -234,6 +248,8 @@ export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
         id: true,
         email: true,
         name: true,
+        avatarUrl: true,
+        showEmail: true, showTelegram: true,
         telegram: true,
         institute: true,
         createdAt: true,

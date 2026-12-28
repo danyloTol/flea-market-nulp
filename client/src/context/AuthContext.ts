@@ -5,7 +5,7 @@ export type UserRole = 'USER' | 'MODERATOR'
 export type AuthUser = {
   id?: string
   name: string
-  avatarUrl?: string
+  avatarUrl?: string | null
   role?: UserRole
 }
 

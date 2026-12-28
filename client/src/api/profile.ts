@@ -1,7 +1,10 @@
 import { ApiError, ensureOk, invalidResponse, readJson } from './http.ts'
-import { authFetch } from './session.ts'
+import { authFetch, endRevokedSession } from './session.ts'
 
 export interface CurrentProfile {
+  avatarUrl?: string | null
+  showEmail?: boolean
+  showTelegram?: boolean
   id: string
   name: string
   email: string
@@ -37,6 +40,9 @@ function parseCurrentProfile(profile: unknown): CurrentProfile {
     typeof value.id !== 'string' ||
     typeof value.name !== 'string' ||
     typeof value.email !== 'string' ||
+    (value.avatarUrl != null && typeof value.avatarUrl !== 'string') ||
+    (value.showEmail !== undefined && typeof value.showEmail !== 'boolean') ||
+    (value.showTelegram !== undefined && typeof value.showTelegram !== 'boolean') ||
     !(value.telegram === null || typeof value.telegram === 'string') ||
     !(value.institute === null || typeof value.institute === 'string') ||
     (value.role !== undefined && value.role !== 'USER' && value.role !== 'MODERATOR')
@@ -44,6 +50,40 @@ function parseCurrentProfile(profile: unknown): CurrentProfile {
     throw invalidResponse()
   }
   return value as CurrentProfile
+}
+
+type ProfileChanges = Partial<Pick<CurrentProfile, 'name' | 'telegram' | 'institute' | 'showEmail' | 'showTelegram'>>
+
+export async function saveProfile(token: string, changes: ProfileChanges) {
+  const response = await request('/users/me', token, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes),
+  })
+  return parseCurrentProfile(await readJson(response))
+}
+
+export async function saveAvatar(token: string, image: File | null) {
+  const body = new FormData()
+  if (image) body.append('image', image)
+  const response = await request('/users/me/avatar', token, image ? { method: 'PUT', body } : { method: 'DELETE' })
+  const { avatarUrl } = await readJson<{ avatarUrl?: unknown }>(response)
+  if (avatarUrl !== null && typeof avatarUrl !== 'string') throw invalidResponse()
+  return avatarUrl
+}
+
+export async function changePassword(token: string, currentPassword: string, newPassword: string) {
+  await confirmAccountAction(token, '/users/me/password', 'PATCH', { currentPassword, newPassword })
+}
+
+export async function deleteAccount(token: string, currentPassword: string) {
+  await confirmAccountAction(token, '/users/me', 'DELETE', { currentPassword })
+}
+
+async function confirmAccountAction(token: string, path: string, method: string, data: Record<string, string>) {
+  const response = await request(path, token, {
+    method, credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  })
+  if (response.status !== 204) throw invalidResponse()
+  endRevokedSession(token)
 }
 
 export async function getCurrentProfile(token: string, signal?: AbortSignal): Promise<CurrentProfile> {

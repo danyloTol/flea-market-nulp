@@ -18,7 +18,7 @@ const seller = {
   telegram: { type: 'string', nullable: true, example: '@example_student' },
   institute: { type: 'string', nullable: true, example: 'IKNI' },
 };
-const account = { ...seller, email, role: ref('Role') };
+const account = { ...seller, email, role: ref('Role'), avatarUrl: { type: 'string', format: 'uri', nullable: true } };
 const moderation = {
   id, name, email, role: ref('Role'),
   bannedAt: { ...createdAt, nullable: true },
@@ -50,7 +50,7 @@ export const schemas = {
     type: 'object',
     required: ['email', 'password', 'name'],
     properties: {
-      email, password: { ...password, minLength: 6 }, name,
+      email, password: { ...password, minLength: 8, description: 'Maximum 72 UTF-8 bytes.' }, name,
       telegram: seller.telegram, institute: seller.institute,
     },
   },
@@ -59,9 +59,9 @@ export const schemas = {
   RefreshResponse: object({ token }),
   Role: { type: 'string', enum: ['USER', 'MODERATOR'] },
   User: object(account),
-  Profile: object({ ...account, createdAt }),
-  Seller: object(seller),
-  SellerDetails: object({ ...seller, email, createdAt }),
+  Profile: object({ ...account, createdAt, showEmail: { type: 'boolean' }, showTelegram: { type: 'boolean' } }),
+  Seller: object({ id, name, institute: seller.institute }),
+  SellerDetails: object({ ...seller, avatarUrl: account.avatarUrl, email: { ...email, nullable: true }, createdAt }),
   ModerationUser: object(moderation),
   ModerationListResponse: object({
     users: { type: 'array', items: ref('ModerationListItem') },

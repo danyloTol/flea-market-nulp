@@ -1,5 +1,6 @@
 import { readJson, invalidResponse } from '../api/http';
 import { submitCredentials } from '../api/session';
+import { newPasswordError } from '../utils/password';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -30,7 +31,7 @@ interface AuthApiResponse {
     id?: string;
     name?: string;
     email?: string;
-    avatarUrl?: string;
+    avatarUrl?: string | null;
     role?: 'USER' | 'MODERATOR';
   };
 }
@@ -89,8 +90,9 @@ export default function AuthPage() {
 
     if (!password) {
       nextErrors.password = 'Введіть пароль';
-    } else if (password.length < 6) {
-      nextErrors.password = 'Пароль має містити щонайменше 6 символів';
+    } else if (mode === 'register') {
+      const error = newPasswordError(password);
+      if (error) nextErrors.password = error;
     }
 
     if (mode === 'register') {
@@ -287,7 +289,7 @@ export default function AuthPage() {
                   id="auth-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  placeholder="Мінімум 6 символів"
+                  placeholder={mode === 'register' ? 'Мінімум 8 символів' : 'Введіть пароль'}
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);

@@ -24,6 +24,10 @@ model User {
   name         String
   telegram     String?
   institute    String?
+  avatarUrl    String?
+  avatarPublicId String?
+  showEmail    Boolean   @default(true)
+  showTelegram Boolean   @default(true)
   createdAt    DateTime  @default(now())
   role  Role   @default(USER)
   bannedAt     DateTime?

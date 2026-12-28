@@ -1,6 +1,6 @@
 interface SellerContactInput {
   telegram: string | null
-  email: string
+  email: string | null
 }
 
 type SellerContact = { kind: 'telegram' | 'email'; href: string }
@@ -12,7 +12,7 @@ export function getSellerContact({ telegram, email }: SellerContactInput): Selle
     ?? value.match(/^https?:\/\/(?:t\.me|telegram\.me)\/([a-z][a-z0-9_]{4,31})\/?$/i)?.[1]
   if (username) return { kind: 'telegram', href: `https://t.me/${username}` }
 
-  const address = email.trim()
+  const address = email?.trim() ?? ''
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
     return { kind: 'email', href: `mailto:${encodeURIComponent(address).replace('%40', '@')}` }
   }

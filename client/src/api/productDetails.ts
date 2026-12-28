@@ -11,7 +11,8 @@ export interface ProductDetails {
   category: { name: string }
   user: {
     name: string
-    email: string
+    avatarUrl?: string | null
+    email: string | null
     telegram: string | null
     institute: string | null
   }
@@ -30,7 +31,8 @@ function isProductDetails(value: unknown): value is ProductDetails {
     && typeof product.category.name === 'string'
     && product.user !== null && typeof product.user === 'object'
     && typeof product.user.name === 'string'
-    && typeof product.user.email === 'string'
+    && (product.user.avatarUrl == null || typeof product.user.avatarUrl === 'string')
+    && (product.user.email === null || typeof product.user.email === 'string')
     && (product.user.telegram === null || typeof product.user.telegram === 'string')
     && (product.user.institute === null || typeof product.user.institute === 'string')
 }

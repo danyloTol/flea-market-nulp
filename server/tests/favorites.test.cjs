@@ -135,7 +135,7 @@ test('favorites use stable newest-first pagination and select public seller fiel
   assert.equal(query.skip, 50)
   assert.equal(query.take, 50)
   assert.deepEqual(query.orderBy, [{ createdAt: 'desc' }, { productId: 'desc' }])
-  assert.deepEqual(query.select.product.include.user.select, { id: true, name: true, telegram: true, institute: true })
+  assert.deepEqual(query.select.product.include.user.select, { id: true, name: true, institute: true })
   await request('GET', '?page=-1&limit=1.5')
   assert.equal(query.skip, 0)
   assert.equal(query.take, 12)

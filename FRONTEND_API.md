@@ -82,6 +82,20 @@ async function uploadPhotos(files, token) {
 }
 ```
 
+### Налаштування профілю
+
+Усі запити потребують Bearer-токена. Початкові значення повертає `GET /api/auth/me`.
+
+| Запит | Тіло та результат |
+|---|---|
+| `PATCH /api/users/me` | Змінені поля серед `name`, `institute`, `telegram`, `showEmail`, `showTelegram`. Повертає оновлений профіль. |
+| `PUT /api/users/me/avatar` | Multipart-поле `image` з JPEG, PNG або WebP менше ніж 5 МіБ. Повертає `avatarUrl`. |
+| `DELETE /api/users/me/avatar` | Повертає `avatarUrl: null`. При конфлікті змін (409) онови профіль. |
+| `PATCH /api/users/me/password` | `currentPassword` і `newPassword` (від 8 символів, до 72 байтів UTF-8). Успіх 204 завершує всі сесії. |
+| `DELETE /api/users/me` | JSON з полем `currentPassword`. Успіх 204 означає незворотне видалення акаунта, оголошень, обраного й сесій. |
+
+За замовчуванням обидва контакти видимі. У деталях оголошення приховані контакти мають значення `null`. У каталозі й обраному поля контактів відсутні.
+
 ### Редагування оголошення
 
 `PATCH /api/products/:id` доступний власнику з `Authorization: Bearer <accessToken>`. Передавай лише змінені поля з переліку `title`, `description`, `price`, `location`, `categoryId`, `images`. Статус змінюється окремо.

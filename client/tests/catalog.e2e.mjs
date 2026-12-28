@@ -21,7 +21,7 @@ for (const candidate of candidates) {
 }
 assert(executable, 'Install Chrome/Edge or set CHROME_BIN to run browser tests')
 const profile = await mkdtemp(join(tmpdir(), 'fmn57-browser-'))
-const server = await preview({ preview: { host: '127.0.0.1', port: 4173, strictPort: false } })
+const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: false } })
 const base = 'http://127.0.0.1:' + server.httpServer.address().port
 const browser = spawn(executable, ['--headless=new', '--disable-gpu', '--no-first-run',
   '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
@@ -92,9 +92,12 @@ const params = async () => new URLSearchParams(await evaluate('location.search')
 let authenticated = false
 let account = 'student-id'
 let listingPatch
+let profileChanges = {}
+let accountAction
 let uploads = 0
 let rejectEdit = false
 const photoUrls = [base + '/first.jpg', base + '/second.jpg']
+const avatar = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
 const saved = new Set()
 async function respond(event) {
   const url = new URL(event.request.url)
@@ -133,10 +136,26 @@ async function respond(event) {
     if (rejectEdit) return fulfill({ message: 'Test save failure' }, 500)
     return fulfill({ product: { ...products[1], ...listingPatch } })
   }
+  if (url.pathname.startsWith('/api/users/me')) {
+    assert.equal(event.request.headers.Authorization ?? event.request.headers.authorization, 'Bearer browser-test-token-' + account)
+    const action = event.request.method + ' ' + url.pathname
+    if (action === 'PUT /api/users/me/avatar' || action === 'DELETE /api/users/me/avatar') {
+      profileChanges.avatarUrl = event.request.method === 'PUT' ? avatar : null
+      return fulfill({ avatarUrl: profileChanges.avatarUrl })
+    }
+    const body = JSON.parse(event.request.postData)
+    if (action === 'PATCH /api/users/me') {
+      Object.assign(profileChanges, body)
+      return fulfill({ id: account, email: 'a@example.org', telegram: null, institute: null, ...profileChanges })
+    }
+    accountAction = { action, body }
+    authenticated = false
+    return fulfill(null, 204)
+  }
   assert.equal(event.request.method, 'GET', 'Unexpected request method')
   const student = { id: 'student-id', name: 'Тестовий студент', email: 'student@example.org',
     telegram: null, institute: 'ІКНІ', role: browserRole }
-  if (url.pathname.endsWith('/auth/me')) return fulfill({ ...student, id: account })
+  if (url.pathname.endsWith('/auth/me')) return fulfill({ ...student, id: account, ...profileChanges })
   if (url.pathname.endsWith('/categories')) return fulfill({ data: categories })
   if (url.pathname.endsWith('/moderation/users')) return fulfill({ users: [{ ...student,
     bannedAt: null, createdAt: '2026-12-01T12:00:00.000Z', _count: { products: 0 } }] })
@@ -144,7 +163,8 @@ async function respond(event) {
     const product = products.find((item) => item.id === url.pathname.split('/').at(-1))
     return product ? fulfill({ ...product, categoryId: product.category.id,
       images: product.id === 'listing-2' ? photoUrls : product.images,
-      description: 'A test listing with a full description', user: student }) : fulfill({ message: 'Not found' }, 404)
+      description: 'A test listing with a full description', user: { ...student,
+        avatarUrl: product.id === 'listing-1' ? avatar : null } }) : fulfill({ message: 'Not found' }, 404)
   }
   requests.push(Object.fromEntries(query))
   if (mode === 'offline') return send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'InternetDisconnected' })
@@ -363,6 +383,9 @@ try {
   })
   await test('product route uses the details API and retains the actual listing title', async () => {
     await navigate('/product/listing-1')
+    await waitFor('document.querySelector("[aria-labelledby=seller-heading] img")?.naturalWidth > 0')
+    await evaluate('document.querySelector("[aria-labelledby=seller-heading] img").dispatchEvent(new Event("error"))')
+    await waitFor('document.querySelector("[aria-labelledby=seller-heading] span > svg")')
     await waitFor('document.querySelector("h1")?.textContent.trim() === "Оголошення 1"')
   })
   await test('listing editor checks ownership, prefills the form and patches only changed fields', async () => {
@@ -416,6 +439,64 @@ try {
     assert.deepEqual(listingPatch, { images: [photoUrls[0], base + '/new.png'] })
     assert.equal(uploads, 1)
     authenticated = false
+  })
+  await test('profile settings save details, privacy and avatar across reloads', async () => {
+    authenticated = true
+    await navigate('/profile')
+    await waitFor('document.querySelector("#profile-tab-settings")')
+    await evaluate('document.querySelector("#profile-tab-settings").click()')
+    await input('input[name=name]', 'Student Example')
+    await evaluate('document.querySelector("input[name=showEmail]").click()')
+    await click('Зберегти зміни')
+    await waitFor('document.querySelector("h1").textContent.trim() === "Student Example"')
+    assert.deepEqual(profileChanges, { name: 'Student Example', showEmail: false })
+    await evaluate(`(() => {
+      const file = document.querySelector("input[type=file]")
+      const transfer = new DataTransfer()
+      transfer.items.add(new File(["mock"], "photo.png", {type:"image/png"}))
+      file.files = transfer.files
+      file.dispatchEvent(new Event("change", { bubbles: true }))
+    })()`)
+    await waitFor('document.querySelector("#profile-panel-settings img")')
+    await navigate('/profile')
+    await waitFor('document.querySelector("#profile-tab-settings")')
+    await evaluate('document.querySelector("#profile-tab-settings").click()')
+    assert.equal(await evaluate('document.querySelector("input[name=showEmail]").checked'), false)
+    await click('Видалити фото')
+    await waitFor('!document.querySelector("#profile-panel-settings img")')
+    assert.equal(profileChanges.avatarUrl, null)
+    profileChanges = {}
+  })
+  await test('password mismatch and cancelled deletion do not submit; confirmed actions sign out', async () => {
+    for (const deleting of [false, true]) {
+      authenticated = true
+      accountAction = undefined
+      await navigate('/profile')
+      await waitFor('document.querySelector("#profile-tab-settings")')
+      await evaluate('document.querySelector("#profile-tab-settings").click()')
+      await click('Видалити акаунт')
+      await click('Скасувати')
+      assert.equal(accountAction, undefined)
+      if (deleting) {
+        await click('Видалити акаунт')
+        await input('#profile-panel-settings section > form input[name=currentPassword]', 'test-current')
+        await click('Видалити назавжди')
+        await waitFor('location.pathname === "/"')
+        assert.deepEqual(accountAction, { action: 'DELETE /api/users/me', body: { currentPassword: 'test-current' } })
+      } else {
+        await input('input[name=currentPassword]', 'test-current')
+        await input('input[name=newPassword]', 'test-updated')
+        await input('input[name=repeat]', 'mismatch')
+        await click('Змінити пароль')
+        await waitFor('document.querySelector("#profile-panel-settings [role=alert]")')
+        assert.equal(accountAction, undefined)
+        await input('input[name=repeat]', 'test-updated')
+        await click('Змінити пароль')
+        await waitFor('location.pathname === "/login"')
+        assert.deepEqual(accountAction, { action: 'PATCH /api/users/me/password',
+          body: { currentPassword: 'test-current', newPassword: 'test-updated' } })
+      }
+    }
   })
   await test('authenticated profile, create form and moderator panel remain available', async () => {
     authenticated = true

@@ -9,6 +9,20 @@ async function fixture(t, count) {
 }
 const authorization = (app, userId) => ({ Authorization: `Bearer ${app.token(userId)}` })
 
+test('public listing details redact each private contact and omit visibility flags', async t => {
+  const app = await fixture(t)
+  for (const showEmail of [true, false]) for (const showTelegram of [true, false]) {
+    app.state.privacy = { showEmail, showTelegram }
+    const { user } = await (await fetch(app.url + '/api/products/product-2')).json()
+    assert.equal(user.email, showEmail ? 'ostap@example.com' : null)
+    assert.equal(user.telegram, showTelegram ? '@ostap_lpnu' : null)
+    assert.equal(user.showEmail, undefined)
+    assert.equal(user.avatarUrl, 'https://example.org/photo.jpg')
+    assert.equal(user.avatarPublicId, undefined)
+    assert.equal(user.showTelegram, undefined)
+  }
+})
+
 test('/mine is registered before /:id and requires a valid JWT', async (t) => {
   const app = await fixture(t)
   const paths = app.router.stack.filter((layer) => layer.route).map((layer) => layer.route.path)
