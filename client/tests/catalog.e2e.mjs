@@ -92,6 +92,9 @@ const params = async () => new URLSearchParams(await evaluate('location.search')
 let authenticated = false
 let account = 'student-id'
 let listingPatch
+let uploads = 0
+let rejectEdit = false
+const photoUrls = [base + '/first.jpg', base + '/second.jpg']
 const saved = new Set()
 async function respond(event) {
   const url = new URL(event.request.url)
@@ -121,8 +124,13 @@ async function respond(event) {
     else assert.fail('Unexpected favorite method')
     return fulfill(null, 204)
   }
+  if (event.request.method === 'POST' && url.pathname === '/api/upload') {
+    uploads++
+    return fulfill({ url: base + '/new.png' })
+  }
   if (event.request.method === 'PATCH' && url.pathname === '/api/products/listing-2') {
     listingPatch = JSON.parse(event.request.postData)
+    if (rejectEdit) return fulfill({ message: 'Test save failure' }, 500)
     return fulfill({ product: { ...products[1], ...listingPatch } })
   }
   assert.equal(event.request.method, 'GET', 'Unexpected request method')
@@ -135,6 +143,7 @@ async function respond(event) {
   if (/\/products\/[^/]+$/.test(url.pathname) && !url.pathname.endsWith('/mine')) {
     const product = products.find((item) => item.id === url.pathname.split('/').at(-1))
     return product ? fulfill({ ...product, categoryId: product.category.id,
+      images: product.id === 'listing-2' ? photoUrls : product.images,
       description: 'A test listing with a full description', user: student }) : fulfill({ message: 'Not found' }, 404)
   }
   requests.push(Object.fromEntries(query))
@@ -377,6 +386,35 @@ try {
     await evaluate('document.querySelector("#listing-title").form.requestSubmit()')
     await waitFor('location.pathname === "/product/listing-2"')
     assert.deepEqual(listingPatch, { title: 'Updated title' })
+    authenticated = false
+  })
+  await test('edit mixes saved and new photos, changes cover and retries without uploading twice', async () => {
+    authenticated = true
+    await navigate('/product/listing-2/edit')
+    await waitFor('document.querySelector("#listing-category")?.value === "electronics-uuid"')
+    const press = label => evaluate(`document.querySelector('button[aria-label="${label}"]').click()`)
+    const submit = () => evaluate('document.querySelector("#listing-title").form.requestSubmit()')
+    await evaluate(`(() => {
+      const input = document.querySelector('input[type=file]')
+      const transfer = new DataTransfer()
+      const bytes = atob(document.createElement('canvas').toDataURL().split(',')[1])
+      transfer.items.add(new File([Uint8Array.from(bytes, c => c.charCodeAt(0))], 'new.png', { type: 'image/png' }))
+      input.files = transfer.files
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await press('Зробити фото 3 обкладинкою')
+    await press('Перемістити фото 2 пізніше')
+    rejectEdit = true
+    await submit()
+    await waitFor('document.querySelector("main [role=alert]")?.textContent.includes("Test save failure")')
+    assert.deepEqual(listingPatch, { images: [base + '/new.png', photoUrls[1], photoUrls[0]] })
+    rejectEdit = false
+    await press('Видалити фото 2')
+    await press('Перемістити фото 2 раніше')
+    await submit()
+    await waitFor('location.pathname === "/product/listing-2"')
+    assert.deepEqual(listingPatch, { images: [photoUrls[0], base + '/new.png'] })
+    assert.equal(uploads, 1)
     authenticated = false
   })
   await test('authenticated profile, create form and moderator panel remain available', async () => {

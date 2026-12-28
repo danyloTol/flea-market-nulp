@@ -10,6 +10,7 @@ import {
   Gift,
   AlertCircle,
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
 } from 'lucide-react';
 import { getCategories, uploadProductImage, type CreateProductPayload, type ProductCategory } from '../../api/products';
@@ -136,7 +137,7 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
     const nextPhotos: PhotoPreview[] = [];
 
     for (const file of filesToProcess) {
-      if (!file.type.startsWith('image/')) {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
         setErrors((prev) => ({
           ...prev,
           photos: 'Дозволено завантажувати лише зображення (JPG, PNG, WebP)',
@@ -167,6 +168,16 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
 
     setPhotos((prev) => [...prev, ...nextPhotos]);
     e.target.value = '';
+  };
+
+  const movePhoto = (from: number, to: number) => {
+    if (submitting.current || from === to || to < 0 || to >= photos.length) return;
+    setPhotos(current => {
+      const reordered = [...current];
+      const [photo] = reordered.splice(from, 1);
+      reordered.splice(to, 0, photo);
+      return reordered;
+    });
   };
 
   const handleRemovePhoto = (id: string) => {
@@ -291,7 +302,7 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
         </div>
       )}
 
-      {Object.keys(errors).length > 0 && (
+      {Object.values(errors).some(Boolean) && (
         <div ref={validationSummaryRef} tabIndex={-1} role="alert"
           className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-red-500 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
           <p className="font-semibold">Перевірте поля форми:</p>
@@ -316,6 +327,7 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
             </span>
           </div>
 
+          <fieldset disabled={isSubmitting} className="min-w-0">
           <input
             ref={fileInputRef}
             type="file"
@@ -336,15 +348,31 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
                 ) : (
                   <PreviewImage file={photo.file} alt={`Попередній перегляд ${index + 1}`} />
                 )}
-                {index === 0 && (
-                  <span className="absolute bottom-2 left-2 rounded-md bg-blue-600/90 px-2 py-0.5 text-[11px] font-medium text-white">
-                    Головне фото
-                  </span>
-                )}
+                <div className="absolute inset-x-1 bottom-1 flex items-center justify-between rounded-lg bg-slate-950/85 text-white">
+                  <button type="button" aria-label={`Перемістити фото ${index + 1} раніше`}
+                    disabled={index === 0} onClick={() => movePhoto(index, index - 1)}
+                    className="grid size-9 shrink-0 place-items-center rounded-lg enabled:hover:bg-white/20 disabled:opacity-30">
+                    <ArrowLeft aria-hidden="true" className="size-4" />
+                  </button>
+                  {index === 0 ? (
+                    <span className="text-xs font-semibold">Обкладинка</span>
+                  ) : (
+                    <button type="button" aria-label={`Зробити фото ${index + 1} обкладинкою`}
+                      onClick={() => movePhoto(index, 0)}
+                      className="min-h-9 flex-1 rounded-lg text-xs font-medium hover:bg-white/20">
+                      На обкладинку
+                    </button>
+                  )}
+                  <button type="button" aria-label={`Перемістити фото ${index + 1} пізніше`}
+                    disabled={index === photos.length - 1} onClick={() => movePhoto(index, index + 1)}
+                    className="grid size-9 shrink-0 place-items-center rounded-lg enabled:hover:bg-white/20 disabled:opacity-30">
+                    <ArrowRight aria-hidden="true" className="size-4" />
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={() => handleRemovePhoto(photo.id)}
-                  aria-label="Видалити фото"
+                  aria-label={`Видалити фото ${index + 1}`}
                   className="absolute top-2 right-2 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-gray-900/75 text-white transition-colors hover:bg-red-600"
                 >
                   <X className="h-4 w-4" />
@@ -364,6 +392,7 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
             )}
           </div>
 
+          </fieldset>
           {errors.photos && (
             <p className="mt-2.5 text-xs text-red-600 dark:text-red-400">{errors.photos}</p>
           )}
