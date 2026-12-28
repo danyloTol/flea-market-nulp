@@ -20,6 +20,12 @@ function match(where) {
 }
 const db = {
   user: {
+    delete({ where }) {
+      assert.deepEqual(where, { id: user.id, bannedAt: null, passwordHash: user.passwordHash })
+      user = null
+      sessions.length = 0
+      return { avatarPublicId: null }
+    },
     update({ where, data, select }) {
       if (data.sessions) {
         assert.equal(where.passwordHash, user.passwordHash)
@@ -147,6 +153,25 @@ test('profile changes require an active session and an unblocked account', async
   sessions[0].revokedAt = new Date()
   assert.equal((await patchProfile(token, body)).status, 401)
   assert.equal(user.name, credentials.name)
+})
+
+test('account deletion requires the current password and cannot target another user', async () => {
+  const { token, cookie } = await issue()
+  const remove = body => fetch(base + '/api/users/me', {
+    method: 'DELETE', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const currentPassword = credentials.password
+  assert.equal((await remove({})).status, 400)
+  assert.equal((await remove({ currentPassword, id: 'other' })).status, 400)
+  assert.equal((await remove({ currentPassword: 'wrong' })).status, 403)
+  assert.equal((await me(token)).status, 200)
+  const response = await remove({ currentPassword })
+  assert.equal(response.status, 204)
+  assert.match(response.headers.get('set-cookie'), /^refreshToken=;/)
+  assert.equal((await me(token)).status, 401)
+  assert.equal((await post('/refresh', cookie)).status, 401)
+  assert.equal((await post('/login', '', credentials)).status, 401)
 })
 
 test('changing password requires proof and revokes both access and refresh on all devices', async () => {

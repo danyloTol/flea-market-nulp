@@ -18,7 +18,7 @@ function uploadAvatar(buffer: Buffer) {
   });
 }
 
-async function removeAsset(id: string) {
+export async function removeAsset(id: string) {
   try {
     const { result } = await cloudinary.uploader.destroy(id, { invalidate: true });
     if (result !== 'ok' && result !== 'not found') throw new Error('Unexpected destroy response');

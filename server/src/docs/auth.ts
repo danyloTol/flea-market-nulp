@@ -123,6 +123,21 @@ export const authPaths = {
     },
   },
   '/users/me': {
+    delete: {
+      tags: ['Auth'], operationId: 'deleteAccount', security: [{ bearerAuth: [] }],
+      summary: 'Permanently delete your account, listings, favorites and sessions',
+      description: 'Listing image files remain in cloud storage. Avatar cleanup is best effort.',
+      requestBody: { required: true, content: { 'application/json': { schema: {
+        type: 'object', required: ['currentPassword'], additionalProperties: false,
+        properties: { currentPassword: { type: 'string', format: 'password' } },
+      } } } },
+      responses: {
+        204: { description: 'Account deleted.' },
+        400: responseRef('BadRequest'), 401: responseRef('Unauthorized'),
+        403: jsonResponse('Incorrect password or blocked account.', schemaRef('Message')),
+        500: responseRef('ServerError'), 503: responseRef('SessionUnavailable'),
+      },
+    },
     patch: {
       tags: ['Auth'],
       operationId: 'updateProfile',
