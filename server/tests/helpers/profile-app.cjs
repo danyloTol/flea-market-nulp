@@ -49,6 +49,7 @@ async function createProfileApp(count = 4) {
       checkFailure('me')
       return users.find((user) => user.id === where.id) ?? null
     } },
+    category: { findUnique: async ({ where }) => where.id === 'category' ? { id: where.id } : null },
     product: {
       findMany: async (query) => {
         checkFailure('list')
@@ -72,7 +73,7 @@ async function createProfileApp(count = 4) {
     },
   }
   const handlers = loadSource('src/controllers/productController.ts', { prisma, ProductStatus: { ACTIVE: 'ACTIVE', SOLD: 'SOLD' } },
-    ['getProducts', 'getMyProducts', 'getProductById', 'createProduct', 'updateProductStatus', 'deleteProduct'])
+    ['getProducts', 'getMyProducts', 'getProductById', 'createProduct', 'editProduct', 'updateProductStatus', 'deleteProduct'])
   const { getMe } = loadSource('src/controllers/authController.ts', { prisma, jwt, bcrypt: {} }, ['getMe'])
   const jwtSecret = 'profile-test-only-secret'
   const { authenticateToken } = loadSource('src/middleware/authMiddleware.ts', { prisma, jwt, jwtSecret }, ['authenticateToken'])
