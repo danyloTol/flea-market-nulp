@@ -35,7 +35,7 @@ const { openApi } = require('../dist/docs/openapi')
 test('OpenAPI matches Express operations and declares unique IDs and path parameters', () => {
   const expected = ['get /health']
   const routers = {
-    auth: 'auth', products: 'product', categories: 'category',
+    auth: 'auth', users: 'user', products: 'product', categories: 'category',
     upload: 'upload', moderation: 'moderation', favorites: 'favorite',
   }
   for (const [prefix, moduleName] of Object.entries(routers)) {

@@ -67,6 +67,42 @@ export const authPaths = {
       },
     },
   },
+  '/users/me': {
+    patch: {
+      tags: ['Auth'],
+      operationId: 'updateProfile',
+      summary: 'Edit your own profile',
+      description: 'Only supplied fields change. Values are trimmed. Null or blank clears Telegram or institute.',
+      security: [{ bearerAuth: [] }],
+      requestBody: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object', minProperties: 1, additionalProperties: false,
+              properties: {
+                name: { type: 'string', minLength: 1, maxLength: 80, example: 'Данило' },
+                institute: { type: 'string', nullable: true, maxLength: 120 },
+                telegram: {
+                  type: 'string', nullable: true, example: '@student_nulp',
+                  description: 'Username (5–32 characters), @username or public t.me / telegram.me URL. Stored as @username.',
+                },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        200: jsonResponse('Updated profile.', schemaRef('Profile')),
+        400: responseRef('BadRequest'),
+        401: responseRef('Unauthorized'),
+        403: responseRef('Forbidden'),
+        404: responseRef('NotFound'),
+        500: responseRef('ServerError'),
+        503: responseRef('SessionUnavailable'),
+      },
+    },
+  },
   '/auth/me': {
     get: {
       tags: ['Auth'],

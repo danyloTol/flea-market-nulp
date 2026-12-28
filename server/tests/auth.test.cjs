@@ -20,6 +20,11 @@ function match(where) {
 }
 const db = {
   user: {
+    update({ where, data, select }) {
+      assert.deepEqual(where, { id: user.id, bannedAt: null })
+      Object.assign(user, data)
+      return Object.fromEntries(Object.keys(select).map(key => [key, user[key]]))
+    },
     findUnique: ({ where }) => user && (where.id === user.id || where.email === user.email) ? user : null,
     create({ data }) {
       const { sessions: nested, passwordHash, ...fields } = data
@@ -49,6 +54,7 @@ before(async () => {
   }
   const app = express()
   app.use(express.json(), require('../dist/routes/authRoutes').default)
+  app.use('/api/users', require('../dist/routes/userRoutes').default)
   server = app.listen(0, '127.0.0.1')
   await require('node:events').once(server, 'listening')
   base = 'http://127.0.0.1:' + server.address().port
@@ -72,6 +78,56 @@ async function issue(path = '/register', cookie) {
   assert.equal(body.user?.passwordHash, undefined)
   return { cookie: raw, token: body.token }
 }
+
+const patchProfile = (token, body) => fetch(base + '/api/users/me', {
+  method: 'PATCH',
+  headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+  body: JSON.stringify(body),
+})
+
+test('profile updates normalize contacts, preserve omitted fields and clear optional values', async () => {
+  const { token } = await issue()
+  const response = await patchProfile(token, {
+    name: '  Данило ', telegram: 'https://t.me/student_nulp/', institute: ' ІКНІ ',
+  })
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), {
+    id: user.id, email: credentials.email, name: 'Данило', role: 'USER',
+    telegram: '@student_nulp', institute: 'ІКНІ',
+  })
+  const cleared = await patchProfile(token, { telegram: null, institute: ' ' })
+  assert.equal(cleared.status, 200)
+  assert.equal(user.name, 'Данило')
+  assert.equal(user.telegram, null)
+  assert.equal(user.institute, null)
+})
+
+test('invalid and protected fields reject the entire profile update', async () => {
+  const { token } = await issue()
+  const initial = { ...user }
+  for (const body of [
+    {}, [], { name: ' ' }, { name: null }, { name: 'x'.repeat(81) },
+    { institute: 'x'.repeat(121) }, { telegram: 'https://example.org/user' },
+    { telegram: 42 }, { institute: {} },
+    ...['role', 'email', 'id', 'userId', 'passwordHash', 'bannedAt', 'avatarUrl']
+      .map(key => ({ name: 'Changed', [key]: 'other' })),
+  ]) {
+    assert.equal((await patchProfile(token, body)).status, 400)
+    assert.deepEqual(user, initial)
+  }
+})
+
+test('profile changes require an active session and an unblocked account', async () => {
+  const { token } = await issue()
+  const body = { name: 'Changed' }
+  assert.equal((await patchProfile(null, body)).status, 401)
+  user.bannedAt = new Date()
+  assert.equal((await patchProfile(token, body)).status, 403)
+  user.bannedAt = null
+  sessions[0].revokedAt = new Date()
+  assert.equal((await patchProfile(token, body)).status, 401)
+  assert.equal(user.name, credentials.name)
+})
 
 test('registration issues a 15-minute JWT and stores only a hash for 14 days', async () => {
   const start = Date.now()
