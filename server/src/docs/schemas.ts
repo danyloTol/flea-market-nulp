@@ -59,9 +59,9 @@ export const schemas = {
   RefreshResponse: object({ token }),
   Role: { type: 'string', enum: ['USER', 'MODERATOR'] },
   User: object(account),
-  Profile: object({ ...account, createdAt }),
-  Seller: object(seller),
-  SellerDetails: object({ ...seller, email, createdAt }),
+  Profile: object({ ...account, createdAt, showEmail: { type: 'boolean' }, showTelegram: { type: 'boolean' } }),
+  Seller: object({ id, name, institute: seller.institute }),
+  SellerDetails: object({ ...seller, email: { ...email, nullable: true }, createdAt }),
   ModerationUser: object(moderation),
   ModerationListResponse: object({
     users: { type: 'array', items: ref('ModerationListItem') },

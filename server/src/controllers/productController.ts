@@ -75,7 +75,7 @@ async function listProducts(req: Request, res: Response, where: Prisma.ProductWh
             select: { id: true, name: true, slug: true },
           },
           user: {
-            select: { id: true, name: true, telegram: true, institute: true },
+            select: { id: true, name: true, institute: true },
           },
         },
       }),
@@ -153,6 +153,8 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
             name: true,
             email: true,
             telegram: true,
+            showEmail: true,
+            showTelegram: true,
             institute: true,
             createdAt: true,
           },
@@ -168,7 +170,12 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
       return;
     }
 
-    res.status(200).json(product);
+    const { showEmail, showTelegram, email, telegram, ...seller } = product.user;
+    res.set('Cache-Control', 'no-store');
+    res.status(200).json({
+      ...product,
+      user: { ...seller, email: showEmail ? email : null, telegram: showTelegram ? telegram : null },
+    });
   } catch (error) {
     console.error('Помилка при отриманні товару:', error);
     res.status(500).json({ message: 'Помилка сервера' });
@@ -177,7 +184,7 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
 
 const listingRelations = {
   category: true,
-  user: { select: { id: true, name: true, telegram: true, institute: true } },
+  user: { select: { id: true, name: true, institute: true } },
 };
 
 type ListingFields = {

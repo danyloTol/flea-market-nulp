@@ -51,6 +51,10 @@ async function createProfileApp(count = 4) {
     } },
     category: { findUnique: async ({ where }) => where.id === 'category' ? { id: where.id } : null },
     product: {
+      findFirst: async ({ where }) => {
+        const product = state.products.find(item => item.id === where.id)
+        return product && { ...product, user: { ...users[0], ...state.privacy } }
+      },
       findMany: async (query) => {
         checkFailure('list')
         state.calls.push({ operation: 'findMany', query })

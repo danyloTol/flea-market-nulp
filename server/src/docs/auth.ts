@@ -138,6 +138,8 @@ export const authPaths = {
               properties: {
                 name: { type: 'string', minLength: 1, maxLength: 80, example: 'Данило' },
                 institute: { type: 'string', nullable: true, maxLength: 120 },
+                showEmail: { type: 'boolean', description: 'Expose email on listing details.' },
+                showTelegram: { type: 'boolean', description: 'Expose Telegram on listing details.' },
                 telegram: {
                   type: 'string', nullable: true, example: '@student_nulp',
                   description: 'Username (5–32 characters), @username or public t.me / telegram.me URL. Stored as @username.',

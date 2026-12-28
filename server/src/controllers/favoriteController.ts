@@ -29,7 +29,7 @@ export async function getFavorites(req: AuthRequest, res: Response) {
           product: {
             include: {
               category: { select: { id: true, name: true, slug: true } },
-              user: { select: { id: true, name: true, telegram: true, institute: true } },
+              user: { select: { id: true, name: true, institute: true } },
             },
           },
         },

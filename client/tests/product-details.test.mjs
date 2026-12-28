@@ -79,10 +79,11 @@ test('invalid response shapes reject before rendering the page', async (t) => {
 test('zero price, no photos and null optional seller fields are valid', async (t) => {
   const minimal = {
     ...product, price: 0, images: [],
-    user: { ...product.user, telegram: null, institute: null },
+    user: { ...product.user, email: null, telegram: null, institute: null },
   }
   t.mock.method(globalThis, 'fetch', async () => Response.json(minimal))
   assert.deepEqual(await api.getProductDetails(product.id), minimal)
+  assert.equal(getSellerContact(minimal.user), null)
 })
 
 test('aborting a request propagates cancellation', async (t) => {

@@ -112,6 +112,16 @@ test('profile updates normalize contacts, preserve omitted fields and clear opti
   assert.equal(user.institute, null)
 })
 
+test('profile visibility accepts only boolean values and preserves private contacts', async () => {
+  const { token } = await issue()
+  assert.equal((await patchProfile(token, { showEmail: 'false' })).status, 400)
+  const result = await patchProfile(token, { showEmail: false, showTelegram: true })
+  const profile = await result.json()
+  assert.equal(profile.showEmail, false)
+  assert.equal(profile.showTelegram, true)
+  assert.equal(profile.email, credentials.email)
+})
+
 test('invalid and protected fields reject the entire profile update', async () => {
   const { token } = await issue()
   const initial = { ...user }

@@ -2,12 +2,20 @@ import type { Response } from 'express';
 import type { AuthRequest } from '../middleware/authMiddleware';
 import prisma from '../prisma';
 
-type ProfilePatch = { name?: string; telegram?: string | null; institute?: string | null };
+type ProfilePatch = {
+  name?: string; telegram?: string | null; institute?: string | null;
+  showEmail?: boolean; showTelegram?: boolean;
+};
 
 function parseProfile(body: unknown): ProfilePatch | null {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   const patch: ProfilePatch = {};
   for (const [key, raw] of Object.entries(body)) {
+    if (key === 'showEmail' || key === 'showTelegram') {
+      if (typeof raw !== 'boolean') return null;
+      patch[key] = raw;
+      continue;
+    }
     if (key !== 'name' && key !== 'telegram' && key !== 'institute') return null;
     if (raw !== null && typeof raw !== 'string') return null;
     const value = raw?.trim() ?? '';
@@ -44,6 +52,7 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
       select: {
         id: true, name: true, email: true, telegram: true,
         institute: true, createdAt: true, role: true, avatarUrl: true,
+        showEmail: true, showTelegram: true,
       },
     });
     res.json(profile);
