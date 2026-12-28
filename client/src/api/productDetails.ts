@@ -1,6 +1,8 @@
 import { apiFetch, invalidResponse, readJson } from './http.ts'
 export interface ProductDetails {
   id: string
+  userId?: string
+  categoryId?: string
   title: string
   description: string
   price: number

@@ -317,6 +317,12 @@ function ListingCard({ listing, disabled, pending, onStatusChange, onDelete }: {
           Переглянути оголошення
         </Link>
         <div className="flex flex-wrap gap-2">
+          {!disabled && (
+            <Link to={`/product/${encodeURIComponent(listing.id)}/edit`}
+              className="inline-flex min-h-10 items-center rounded-lg bg-[#244393] px-3 text-sm font-semibold text-white hover:bg-[#1c3474] dark:bg-blue-600 dark:hover:bg-blue-500">
+              Редагувати
+            </Link>
+          )}
           <button
             type="button"
             disabled={disabled}

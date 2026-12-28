@@ -21,8 +21,8 @@ for (const candidate of candidates) {
 }
 assert(executable, 'Install Chrome/Edge or set CHROME_BIN to run browser tests')
 const profile = await mkdtemp(join(tmpdir(), 'fmn57-browser-'))
-const server = await preview({ preview: { host: '127.0.0.1', port: 4173, strictPort: true } })
-const base = 'http://127.0.0.1:4173'
+const server = await preview({ preview: { host: '127.0.0.1', port: 4173, strictPort: false } })
+const base = 'http://127.0.0.1:' + server.httpServer.address().port
 const browser = spawn(executable, ['--headless=new', '--disable-gpu', '--no-first-run',
   '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'],
 { windowsHide: true, stdio: 'ignore' })
@@ -67,7 +67,10 @@ async function until(check) {
   }
   throw new Error('Timed out waiting for browser state')
 }
-const waitFor = (expression) => until(() => evaluate(`Boolean(${expression})`))
+const waitFor = (expression) => until(() => evaluate(`Boolean(${expression})`)).catch(async error => {
+  const state = await evaluate('[location.pathname, document.readyState, document.body?.innerText.slice(0, 160)]')
+  throw new Error(JSON.stringify({ expression, state, exceptions: exceptions.slice(-1) }), { cause: error })
+})
 const loaded = () => waitFor('document.querySelector("section[aria-busy=false]") && !document.querySelector("[role=alert]")')
 async function navigate(path = '/catalog') {
   const token = String(++sequence)
@@ -88,6 +91,7 @@ const params = async () => new URLSearchParams(await evaluate('location.search')
 
 let authenticated = false
 let account = 'student-id'
+let listingPatch
 const saved = new Set()
 async function respond(event) {
   const url = new URL(event.request.url)
@@ -117,7 +121,11 @@ async function respond(event) {
     else assert.fail('Unexpected favorite method')
     return fulfill(null, 204)
   }
-  assert.equal(event.request.method, 'GET', 'Browser checks must not mutate data')
+  if (event.request.method === 'PATCH' && url.pathname === '/api/products/listing-2') {
+    listingPatch = JSON.parse(event.request.postData)
+    return fulfill({ product: { ...products[1], ...listingPatch } })
+  }
+  assert.equal(event.request.method, 'GET', 'Unexpected request method')
   const student = { id: 'student-id', name: 'Тестовий студент', email: 'student@example.org',
     telegram: null, institute: 'ІКНІ', role: browserRole }
   if (url.pathname.endsWith('/auth/me')) return fulfill({ ...student, id: account })
@@ -126,7 +134,8 @@ async function respond(event) {
     bannedAt: null, createdAt: '2026-12-01T12:00:00.000Z', _count: { products: 0 } }] })
   if (/\/products\/[^/]+$/.test(url.pathname) && !url.pathname.endsWith('/mine')) {
     const product = products.find((item) => item.id === url.pathname.split('/').at(-1))
-    return product ? fulfill({ ...product, user: student }) : fulfill({ message: 'Not found' }, 404)
+    return product ? fulfill({ ...product, categoryId: product.category.id,
+      description: 'A test listing with a full description', user: student }) : fulfill({ message: 'Not found' }, 404)
   }
   requests.push(Object.fromEntries(query))
   if (mode === 'offline') return send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'InternetDisconnected' })
@@ -346,6 +355,29 @@ try {
   await test('product route uses the details API and retains the actual listing title', async () => {
     await navigate('/product/listing-1')
     await waitFor('document.querySelector("h1")?.textContent.trim() === "Оголошення 1"')
+  })
+  await test('listing editor checks ownership, prefills the form and patches only changed fields', async () => {
+    await navigate('/product/listing-2/edit')
+    await waitFor('location.pathname === "/login"')
+    assert.equal((await params()).get('next'), '/product/listing-2/edit')
+    authenticated = true
+    account = 'other'
+    await navigate('/product/listing-2/edit')
+    await waitFor('document.querySelector("main [role=alert]")')
+    assert.equal(await evaluate('!!document.querySelector("#listing-title")'), false)
+    account = 'student-id'
+    await navigate('/profile')
+    const edit = `document.querySelector('a[href="/product/listing-2/edit"]')`
+    await waitFor(edit)
+    await evaluate(edit + '.click()')
+    await waitFor('document.querySelector("#listing-category")?.value === "electronics-uuid"')
+    assert.equal(await evaluate('document.querySelector("#listing-title").value'), products[1].title)
+    assert.equal(await evaluate('document.querySelector("#listing-location").value'), products[1].location)
+    await input('#listing-title', 'Updated title')
+    await evaluate('document.querySelector("#listing-title").form.requestSubmit()')
+    await waitFor('location.pathname === "/product/listing-2"')
+    assert.deepEqual(listingPatch, { title: 'Updated title' })
+    authenticated = false
   })
   await test('authenticated profile, create form and moderator panel remain available', async () => {
     authenticated = true
