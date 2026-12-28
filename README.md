@@ -15,6 +15,12 @@ FleaMarket NULP is a student marketplace for Lviv Polytechnic National Universit
 
 Sold items remain in the seller’s profile and disappear from the active catalog.
 
+## Editing listings
+
+Owners can open `/product/:id/edit` from their profile. The editor sends only changed fields to `PATCH /api/products/:id` and skips the request if nothing changed. Status changes use a separate endpoint.
+
+Keep, remove or reorder up to three photos. The first photo is the cover. Only new files are uploaded. If saving fails, retry in the same form to reuse completed uploads. Removing a photo from the listing does not delete the file from Cloudinary.
+
 ## Favorites (portfolio branch)
 
 Sign in and select the heart on a listing to save it to your account. Open
