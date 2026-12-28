@@ -43,6 +43,25 @@ const avatarResponses = {
 };
 
 export const authPaths = {
+  '/users/me/password': {
+    patch: {
+      tags: ['Auth'], operationId: 'changePassword', security: [{ bearerAuth: [] }],
+      summary: 'Change password and revoke all sessions including this one',
+      requestBody: { required: true, content: { 'application/json': { schema: {
+        type: 'object', required: ['currentPassword', 'newPassword'], additionalProperties: false,
+        properties: {
+          currentPassword: { type: 'string', format: 'password' },
+          newPassword: { type: 'string', format: 'password', minLength: 8, description: 'Maximum 72 UTF-8 bytes.' },
+        },
+      } } } },
+      responses: {
+        204: { description: 'Password changed. Sign in again.' },
+        400: responseRef('BadRequest'), 401: responseRef('Unauthorized'),
+        403: jsonResponse('Incorrect password or blocked account.', schemaRef('Message')),
+        500: responseRef('ServerError'), 503: responseRef('SessionUnavailable'),
+      },
+    },
+  },
   '/users/me/avatar': {
     put: {
       tags: ['Auth'], operationId: 'replaceAvatar', security: [{ bearerAuth: [] }],

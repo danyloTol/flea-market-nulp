@@ -21,6 +21,16 @@ function match(where) {
 const db = {
   user: {
     update({ where, data, select }) {
+      if (data.sessions) {
+        assert.equal(where.passwordHash, user.passwordHash)
+        assert.equal(where.id, user.id)
+        user.passwordHash = data.passwordHash
+        const edit = data.sessions.updateMany
+        for (const row of sessions) {
+          if (row.userId === user.id && row.revokedAt === edit.where.revokedAt) Object.assign(row, edit.data)
+        }
+        return { id: user.id }
+      }
       assert.deepEqual(where, { id: user.id, bannedAt: null })
       Object.assign(user, data)
       return Object.fromEntries(Object.keys(select).map(key => [key, user[key]]))
@@ -127,6 +137,29 @@ test('profile changes require an active session and an unblocked account', async
   sessions[0].revokedAt = new Date()
   assert.equal((await patchProfile(token, body)).status, 401)
   assert.equal(user.name, credentials.name)
+})
+
+test('changing password requires proof and revokes both access and refresh on all devices', async () => {
+  const first = await issue()
+  const second = await issue('/login')
+  const change = (currentPassword, newPassword) => fetch(base + '/api/users/me/password', {
+    method: 'PATCH', headers: { Authorization: 'Bearer ' + first.token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  })
+  const next = randomUUID()
+  assert.equal((await change('wrong', next)).status, 403)
+  for (const weak of ['short', 'ї'.repeat(37), credentials.password]) {
+    assert.equal((await change(credentials.password, weak)).status, 400)
+  }
+  const result = await change(credentials.password, next)
+  assert.equal(result.status, 204)
+  assert.match(result.headers.get('set-cookie'), /^refreshToken=;.*Path=\/api\/auth/)
+  for (const device of [first, second]) {
+    assert.equal((await me(device.token)).status, 401)
+    assert.equal((await post('/refresh', device.cookie)).status, 401)
+  }
+  assert.equal((await post('/login', '', credentials)).status, 401)
+  assert.equal((await post('/login', '', { ...credentials, password: next })).status, 200)
 })
 
 test('registration issues a 15-minute JWT and stores only a hash for 14 days', async () => {

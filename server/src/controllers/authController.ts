@@ -7,7 +7,7 @@ import { AuthRequest } from '../middleware/authMiddleware';
 
 const SALT_ROUNDS = 10;
 
-const refreshCookieOptions = {
+export const refreshCookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === 'production',
   sameSite: 'lax',
@@ -202,6 +202,16 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
     const session = prepareSession();
     await prisma.session.create({ data: { ...session.data, userId: user.id } });
+    // Password changes can finish while bcrypt is verifying the old password.
+    const stillValid = await prisma.user.findUnique({
+      where: { id: user.id, passwordHash: user.passwordHash, bannedAt: null },
+      select: { id: true },
+    });
+    if (!stillValid) {
+      await prisma.session.deleteMany({ where: { id: session.data.id } });
+      res.status(401).json({ message: 'Дані акаунта змінилися. Увійдіть повторно' });
+      return;
+    }
     const token = issueTokens(res, user.id, session);
 
     res.status(200).json({
