@@ -97,6 +97,7 @@ let accountAction
 let uploads = 0
 let rejectEdit = false
 const photoUrls = [base + '/first.jpg', base + '/second.jpg']
+const avatar = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
 const saved = new Set()
 async function respond(event) {
   const url = new URL(event.request.url)
@@ -139,7 +140,7 @@ async function respond(event) {
     assert.equal(event.request.headers.Authorization ?? event.request.headers.authorization, 'Bearer browser-test-token-' + account)
     const action = event.request.method + ' ' + url.pathname
     if (action === 'PUT /api/users/me/avatar' || action === 'DELETE /api/users/me/avatar') {
-      profileChanges.avatarUrl = event.request.method === 'PUT' ? base + '/favicon.svg' : null
+      profileChanges.avatarUrl = event.request.method === 'PUT' ? avatar : null
       return fulfill({ avatarUrl: profileChanges.avatarUrl })
     }
     const body = JSON.parse(event.request.postData)
@@ -163,7 +164,7 @@ async function respond(event) {
     return product ? fulfill({ ...product, categoryId: product.category.id,
       images: product.id === 'listing-2' ? photoUrls : product.images,
       description: 'A test listing with a full description', user: { ...student,
-        avatarUrl: product.id === 'listing-1' ? base + '/favicon.svg' : null } }) : fulfill({ message: 'Not found' }, 404)
+        avatarUrl: product.id === 'listing-1' ? avatar : null } }) : fulfill({ message: 'Not found' }, 404)
   }
   requests.push(Object.fromEntries(query))
   if (mode === 'offline') return send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'InternetDisconnected' })
