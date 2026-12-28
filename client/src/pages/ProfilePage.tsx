@@ -1,4 +1,5 @@
 import { ApiError } from '../api/http'
+import AccountSettings from '../components/AccountSettings'
 import { useEffect, useRef, useState } from 'react'
 import {
   CalendarDays,
@@ -21,12 +22,10 @@ import { useAuth } from '../context/AuthContext'
 import { useTheme, type ThemePreference } from '../context/ThemeContext'
 import { changeProductStatus, deleteProfileProduct, getCurrentProfile, getOwnProducts, type CurrentProfile, type ProfileProduct } from '../api/profile'
 
-export type StudentProfile = {
-  name: string
-  email?: string | null
-  telegram?: string | null
-  institute?: string | null
-  avatarUrl?: string | null
+type SettingsProps = {
+  student: CurrentProfile
+  token: string
+  onSaved: (profile: CurrentProfile) => void
 }
 
 export type ListingStatus = 'active' | 'sold'
@@ -41,8 +40,7 @@ export type StudentListing = {
   createdAt?: string | null
 }
 
-type ProfilePageProps = {
-  student: StudentProfile
+type ProfilePageProps = SettingsProps & {
   listings: readonly StudentListing[]
   listingsLoading: boolean
   listingsError: boolean
@@ -141,7 +139,7 @@ function ProfileValue({
   )
 }
 
-function ProfileSettingsPanel() {
+function ProfileSettingsPanel(props: SettingsProps) {
   const { theme, resolvedTheme, isDark, setTheme, toggleTheme } = useTheme()
 
   return (
@@ -152,6 +150,7 @@ function ProfileSettingsPanel() {
       className="p-5 sm:p-8"
     >
       <div className="max-w-3xl space-y-6">
+        <AccountSettings {...props} />
         <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-5 dark:border-slate-800 dark:bg-slate-800/40 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3.5">
@@ -348,6 +347,8 @@ function ListingCard({ listing, disabled, pending, onStatusChange, onDelete }: {
 
 function ProfileContent({
   student,
+  token,
+  onSaved,
   listings,
   listingsLoading,
   listingsError,
@@ -486,7 +487,7 @@ function ProfileContent({
         </div>
 
         {activeTab === 'settings' ? (
-          <ProfileSettingsPanel />
+          <ProfileSettingsPanel student={student} token={token} onSaved={onSaved} />
         ) : (
           <div
             id="profile-panel-listings"
@@ -726,6 +727,11 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
   return (
     <ProfileContent
       student={profile}
+      token={token}
+      onSaved={updated => {
+        setProfileResult({ retry: retryProfile, profile: updated })
+        onProfileLoaded(updated)
+      }}
       listings={currentListings && 'products' in currentListings ? currentListings.products.map(toListing) : []}
       listingsLoading={!currentListings}
       listingsError={!!currentListings && 'error' in currentListings}

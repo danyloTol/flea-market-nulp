@@ -37,7 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const token = await refreshAccess()
         if (!token || signal.aborted) return
         const profile = await getCurrentProfile(token, AbortSignal.any([signal, AbortSignal.timeout(15000)]))
-        if (!signal.aborted) signIn(token, { id: profile.id, name: profile.name, role: profile.role }, false)
+        if (!signal.aborted) signIn(token, { id: profile.id, name: profile.name, role: profile.role, avatarUrl: profile.avatarUrl }, false)
       } catch {
         if (!signal.aborted) setFailed(true)
       } finally {
