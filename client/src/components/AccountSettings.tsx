@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { newPasswordError } from '../utils/password'
 import { changePassword, deleteAccount, saveAvatar, saveProfile, type CurrentProfile } from '../api/profile'
 
 const card = 'min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-5 dark:border-slate-800 dark:bg-slate-800/40 sm:p-6'
@@ -110,6 +111,8 @@ export default function AccountSettings({ student, token, onSaved }: {
       const data = new FormData(e.currentTarget)
       void run('password', async () => {
         const next = String(data.get('newPassword'))
+        const error = newPasswordError(next)
+        if (error) throw new Error(error)
         if (next !== data.get('repeat')) throw new Error('Паролі не збігаються')
         await changePassword(token, String(data.get('currentPassword')), next)
         navigate('/login', { replace: true })

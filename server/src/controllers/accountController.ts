@@ -1,5 +1,6 @@
 import type { Response } from 'express';
 import bcrypt from 'bcrypt';
+import { passwordHint, validNewPassword } from '../services/passwordPolicy';
 import type { AuthRequest } from '../middleware/authMiddleware';
 import prisma from '../prisma';
 import { refreshCookieOptions } from './authController';
@@ -41,10 +42,12 @@ export async function changePassword(req: AuthRequest, res: Response): Promise<v
     res.status(401).json({ message: 'Увійдіть повторно' });
     return;
   }
-  if (typeof currentPassword !== 'string' || !currentPassword ||
-      typeof newPassword !== 'string' || newPassword.trim().length < 8 ||
-      Buffer.byteLength(newPassword) > 72 || Object.keys(req.body).length !== 2) {
-    res.status(400).json({ message: 'Введіть поточний пароль і новий пароль від 8 символів до 72 байтів' });
+  if (typeof currentPassword !== 'string' || !currentPassword || Object.keys(req.body).length !== 2) {
+    res.status(400).json({ message: 'Введіть поточний і новий паролі' });
+    return;
+  }
+  if (!validNewPassword(newPassword)) {
+    res.status(400).json({ message: passwordHint });
     return;
   }
   try {

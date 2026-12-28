@@ -174,6 +174,15 @@ test('account deletion requires the current password and cannot target another u
   assert.equal((await post('/login', '', credentials)).status, 401)
 })
 
+test('registration enforces new password limits while legacy passwords still work at login', async () => {
+  for (const password of ['1234567', ' 1234567 ', 'ї'.repeat(37), '😀'.repeat(4)]) {
+    assert.equal((await post('/register', '', { ...credentials, password })).status, 400)
+  }
+  assert.equal((await post('/register', '', { ...credentials, password: '12345678' })).status, 201)
+  user.passwordHash = await require('bcrypt').hash('legacy', 4)
+  assert.equal((await post('/login', '', { ...credentials, password: 'legacy' })).status, 200)
+})
+
 test('changing password requires proof and revokes both access and refresh on all devices', async () => {
   const first = await issue()
   const second = await issue('/login')

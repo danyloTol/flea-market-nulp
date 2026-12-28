@@ -97,7 +97,7 @@ test('Swagger distinguishes bearer access from browser-managed session cookies',
   const logout = paths['/auth/logout'].post
   assert.deepEqual(logout.security, [{ refreshCookie: [] }, {}])
   assert.equal(logout.responses[204].content, undefined)
-  assert.equal(schemas.RegisterRequest.properties.password.minLength, 6)
+  assert.equal(schemas.RegisterRequest.properties.password.minLength, 8)
   for (const [action, status] of [['register', 201], ['login', 200], ['refresh', 200], ['logout', 204]]) {
     const operation = paths['/auth/' + action].post
     assert.ok(operation.responses[status].headers['Set-Cookie'])

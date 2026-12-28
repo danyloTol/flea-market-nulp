@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
+import { passwordHint, validNewPassword } from '../services/passwordPolicy';
 import { generateAccessToken, generateRefreshToken, hashRefreshToken } from '../services/authTokens';
 import prisma from '../prisma';
 import { AuthRequest } from '../middleware/authMiddleware';
@@ -113,9 +114,9 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     const cleanEmail = String(email).trim().toLowerCase();
     const cleanName = String(name).trim();
 
-    if (password.length < 6) {
+    if (!validNewPassword(password)) {
       res.status(400).json({
-        message: 'Пароль повинен містити щонайменше 6 символів',
+        message: passwordHint,
       });
       return;
     }

@@ -50,7 +50,7 @@ export const schemas = {
     type: 'object',
     required: ['email', 'password', 'name'],
     properties: {
-      email, password: { ...password, minLength: 6 }, name,
+      email, password: { ...password, minLength: 8, description: 'Maximum 72 UTF-8 bytes.' }, name,
       telegram: seller.telegram, institute: seller.institute,
     },
   },
