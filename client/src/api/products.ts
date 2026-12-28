@@ -146,3 +146,24 @@ export async function createProduct(payload: CreateProductPayload, token: string
 
   return id
 }
+
+export async function editProduct(
+  id: string, initial: CreateProductPayload, values: CreateProductPayload, token: string,
+) {
+  const changes = Object.fromEntries(Object.entries(values).filter(([key, value]) => {
+    if (key === 'images') {
+      return values.images.length !== initial.images.length ||
+        values.images.some((url, index) => url !== initial.images[index])
+    }
+    return initial[key as keyof CreateProductPayload] !== value
+  }))
+  if (!Object.keys(changes).length) return
+  const response = await authFetch('/products/' + encodeURIComponent(id), token, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(changes),
+    signal: AbortSignal.timeout(15000),
+  })
+  const data = await readJson<{ product?: { id?: string } }>(response, 'Не вдалося зберегти зміни.')
+  if (data.product?.id !== id) throw invalidResponse()
+}

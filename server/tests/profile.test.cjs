@@ -91,3 +91,55 @@ test('database errors produce HTTP 500 without leaking internal details', async 
   assert.equal(response.status, 500)
   assert.deepEqual(await response.json(), { message: 'Помилка сервера при отриманні власних оголошень' })
 })
+
+function edit(app, body, id = 'product-2', user = 'owner-a') {
+  return fetch(app.url + '/api/products/' + id, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...(user ? authorization(app, user) : {}) },
+    body: JSON.stringify(body),
+  })
+}
+
+test('price-only edits preserve photos, ownership and all omitted listing fields', async t => {
+  const app = await fixture(t)
+  const item = app.state.products.find(p => p.id === 'product-2')
+  item.images = ['https://example.org/photo.jpg']
+  const expected = { ...item, price: 0 }
+  const response = await edit(app, { price: '0' })
+  assert.equal(response.status, 200)
+  assert.deepEqual((await response.json()).product, expected)
+})
+
+test('owners can edit details, reorder photos and explicitly clear them', async t => {
+  const app = await fixture(t)
+  const images = ['https://example.org/b.jpg', 'https://example.org/a.jpg']
+  const fields = { title: '  Textbook ', description: 'Calculus textbook for students', categoryId: 'category', location: ' Campus ', images }
+  const response = await edit(app, fields)
+  assert.equal(response.status, 200)
+  const { product } = await response.json()
+  assert.equal(product.title, 'Textbook')
+  assert.equal(product.location, 'Campus')
+  assert.equal(product.description, fields.description)
+  assert.deepEqual(product.images, images)
+  assert.deepEqual((await (await edit(app, { images: [] })).json()).product.images, [])
+})
+
+test('editing requires a session, an existing listing and its owner', async t => {
+  const app = await fixture(t)
+  const body = { price: 45 }
+  assert.equal((await edit(app, body, 'product-2', null)).status, 401)
+  assert.equal((await edit(app, body, 'missing')).status, 404)
+  assert.equal((await edit(app, body, 'product-2', 'owner-b')).status, 403)
+  assert.ok(!app.state.calls.some(call => call.operation === 'update'))
+})
+
+test('invalid or protected fields reject the whole edit', async t => {
+  const app = await fixture(t)
+  for (const body of [{}, [], { price: 10, userId: 'owner-b' }, { status: 'SOLD' },
+    { title: ' abc ' }, { title: 'x'.repeat(81) }, { description: 'short' }, { location: ' ' },
+    { categoryId: 'missing' }, { price: -1 }, { price: 1000001 }, { price: null },
+    { images: ['file:///test'] }, { images: Array(4).fill('https://example.org/a.jpg') }]) {
+    assert.equal((await edit(app, body)).status, 400, JSON.stringify(body))
+  }
+  assert.ok(!app.state.calls.some(call => call.operation === 'update'))
+})

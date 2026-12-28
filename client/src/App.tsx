@@ -8,6 +8,7 @@ import CatalogPage from './pages/CatalogPage'
 import FavoritesPage from './pages/FavoritesPage'
 import AuthPage from './pages/AuthPage'
 import CreateListingPage from './pages/CreateListingPage'
+import EditListingPage from './pages/EditListingPage'
 import ProductDetailPage from './pages/ProductDetailPage'
 import ProfilePage from './pages/ProfilePage'
 import ModerationPage from './pages/ModerationPage'
@@ -25,6 +26,7 @@ function App() {
                 <Route path="/catalog" element={<CatalogPage />} />
                 <Route path="/favorites" element={<FavoritesPage />} />
                 <Route path="/product/:id" element={<ProductDetailPage />} />
+                <Route path="/product/:id/edit" element={<EditListingPage />} />
                 <Route path="/login" element={<AuthPage />} />
                 <Route path="/create" element={<CreateListingPage />} />
                 <Route path="/profile" element={<ProfilePage />} />

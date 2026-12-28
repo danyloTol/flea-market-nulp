@@ -116,3 +116,27 @@ test('canceling metadata loading stops before requesting more pages', async (t) 
   await assert.rejects(api.getCatalogOptions(controller.signal), { name: 'AbortError' })
   assert.equal(requests, 1)
 })
+
+test('editing sends only changed listing fields and skips unchanged submissions', async t => {
+  const initial = { title: 'Book', description: 'A used book in good condition', categoryId: 'books',
+    price: 10, location: 'Campus', images: ['first', 'second'] }
+  const request = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, '/api/products/book')
+    assert.equal(options.method, 'PATCH')
+    assert.equal(options.headers.get('Authorization'), 'Bearer test')
+    return Response.json({ product: { id: 'book' } })
+  })
+  await api.editProduct('book', initial, { ...initial, images: [...initial.images] }, 'test')
+  assert.equal(request.mock.callCount(), 0)
+  await api.editProduct('book', initial, { ...initial, price: 0, images: ['second', 'first'] }, 'test')
+  assert.deepEqual(JSON.parse(request.mock.calls[0].arguments[1].body), { price: 0, images: ['second', 'first'] })
+})
+
+test('editing rejects forbidden writes and unexpected product IDs', async t => {
+  const initial = { title: 'Original title', images: [] }
+  const edit = () => api.editProduct('book', initial, { ...initial, title: 'Edited title' }, 'test')
+  const request = t.mock.method(globalThis, 'fetch', async () => Response.json({}, { status: 403 }))
+  await assert.rejects(edit(), { status: 403 })
+  request.mock.mockImplementation(async () => Response.json({ product: { id: 'other' } }))
+  await assert.rejects(edit(), { kind: 'invalid-response' })
+})

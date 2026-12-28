@@ -126,6 +126,19 @@ export const productPaths = {
     },
   },
   '/products/{id}': {
+    patch: {
+      tags: ['Products'], operationId: 'editProduct', security, parameters: productId,
+      summary: 'Edit a listing I own',
+      description: 'Send only changed fields. Images replace the entire ordered photo list. Send [] to clear it. Ownership and status cannot be changed here.',
+      requestBody: {
+        required: true,
+        content: { 'application/json': { schema: schemaRef('EditProductRequest') } },
+      },
+      responses: {
+        200: jsonResponse('Updated listing.', productResult(schemaRef('CatalogProduct'))),
+        ...itemErrors, ...protectedErrors,
+      },
+    },
     get: {
       tags: ['Products'], operationId: 'getProductById', parameters: productId,
       summary: 'Get listing details and seller contact information',

@@ -175,6 +175,108 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
   }
 };
 
+const listingRelations = {
+  category: true,
+  user: { select: { id: true, name: true, telegram: true, institute: true } },
+};
+
+type ListingFields = {
+  title: string;
+  description: string;
+  location: string;
+  categoryId: string;
+  price: number;
+  images: string[];
+};
+
+function listingFields(body: unknown, res: Response, partial: false): Promise<ListingFields | undefined>;
+function listingFields(body: unknown, res: Response, partial: true): Promise<Partial<ListingFields> | undefined>;
+async function listingFields(body: unknown, res: Response, partial: boolean) {
+  const invalid = (message: string) => {
+    res.status(400).json({ message });
+    return undefined;
+  };
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return invalid('Некоректні дані оголошення');
+  const fields = Object.keys(body);
+  const allowed = ['title', 'description', 'location', 'categoryId', 'price', 'images'];
+  if (partial && (!fields.length || fields.some(key => !allowed.includes(key)))) {
+    return invalid('Передайте лише доступні для редагування поля оголошення');
+  }
+  const { title, description, location, categoryId, price = 0, images = [] } = body as Record<string, unknown>;
+  const data: Partial<ListingFields> = {};
+  if (!partial || fields.includes('title')) {
+    if (typeof title !== 'string' || title.trim().length < 4 || title.trim().length > 80) {
+      return invalid('Назва має містити від 4 до 80 символів');
+    }
+    data.title = title.trim();
+  }
+  if (!partial || fields.includes('description')) {
+    if (typeof description !== 'string' || description.trim().length < 15) {
+      return invalid('Опис має містити щонайменше 15 символів');
+    }
+    data.description = description.trim();
+  }
+  if (!partial || fields.includes('location')) {
+    if (typeof location !== 'string' || !location.trim()) return invalid('Вкажіть локацію');
+    data.location = location.trim();
+  }
+  if (!partial || fields.includes('price')) {
+    const value = typeof price === 'string' && price.trim() ? Number(price) : price;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1_000_000) {
+      return invalid('Ціна має бути числом від 0 до 1 000 000 грн');
+    }
+    data.price = value;
+  }
+  if (!partial || fields.includes('images')) {
+    if (!Array.isArray(images) || images.length > 3 || !images.every(isPhotoUrl)) {
+      return invalid('Передайте масив із максимум трьох HTTP або HTTPS посилань на фото');
+    }
+    data.images = images;
+  }
+  if (!partial || fields.includes('categoryId')) {
+    if (typeof categoryId !== 'string' || !categoryId.trim()) return invalid('Вкажіть категорію');
+    const category = await prisma.category.findUnique({ where: { id: categoryId.trim() } });
+    if (!category) return invalid('Вказана категорія не існує');
+    data.categoryId = category.id;
+  }
+  return data;
+}
+
+export const editProduct = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { userId } = req;
+  const { id } = req.params;
+  if (!userId) {
+    res.status(401).json({ message: 'Неавторизовано' });
+    return;
+  }
+  if (typeof id !== 'string' || !id.trim()) {
+    res.status(400).json({ message: 'Некоректний ідентифікатор товару' });
+    return;
+  }
+  try {
+    const existing = await prisma.product.findUnique({ where: { id }, select: { userId: true } });
+    if (!existing) {
+      res.status(404).json({ message: 'Товар не знайдено' });
+      return;
+    }
+    if (existing.userId !== userId) {
+      res.status(403).json({ message: 'Ви можете редагувати лише власні оголошення' });
+      return;
+    }
+    const data = await listingFields(req.body, res, true);
+    if (!data) return;
+    const product = await prisma.product.update({ where: { id, userId }, data, include: listingRelations });
+    res.json({ message: 'Оголошення оновлено', product });
+  } catch (error) {
+    if (error && typeof error === 'object' && 'code' in error && error.code === 'P2025') {
+      res.status(404).json({ message: 'Товар не знайдено' });
+      return;
+    }
+    console.error('Failed to edit listing:', error);
+    res.status(500).json({ message: 'Не вдалося оновити оголошення' });
+  }
+};
+
 export const createProduct = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const userId = req.userId;
@@ -183,61 +285,11 @@ export const createProduct = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    const { title, description, price = 0, images = [], location, categoryId } = req.body ?? {};
-
-    if (typeof title !== 'string' || title.trim().length < 4 || title.trim().length > 80) {
-      res.status(400).json({ message: 'Назва має містити від 4 до 80 символів' });
-      return;
-    }
-    if (typeof description !== 'string' || description.trim().length < 15) {
-      res.status(400).json({ message: 'Опис має містити щонайменше 15 символів' });
-      return;
-    }
-    if (typeof location !== 'string' || !location.trim() ||
-        typeof categoryId !== 'string' || !categoryId.trim()) {
-      res.status(400).json({
-        message: 'Вкажіть локацію та категорію',
-      });
-      return;
-    }
-
-    const numericPrice = typeof price === 'string' && price.trim() ? Number(price) : price;
-    if (typeof numericPrice !== 'number' || !Number.isFinite(numericPrice) ||
-        numericPrice < 0 || numericPrice > 1_000_000) {
-      res.status(400).json({ message: 'Ціна має бути числом від 0 до 1 000 000 грн' });
-      return;
-    }
-    if (!Array.isArray(images) || images.length > 3 || !images.every(isPhotoUrl)) {
-      res.status(400).json({ message: 'Передайте масив із максимум трьох HTTP або HTTPS посилань на фото' });
-      return;
-    }
-
-    const categoryExists = await prisma.category.findUnique({
-      where: { id: categoryId.trim() },
-    });
-
-    if (!categoryExists) {
-      res.status(400).json({ message: 'Вказана категорія не існує' });
-      return;
-    }
-
+    const data = await listingFields(req.body, res, false);
+    if (!data) return;
     const newProduct = await prisma.product.create({
-      data: {
-        title: title.trim(),
-        description: description.trim(),
-        price: numericPrice,
-        images,
-        location: location.trim(),
-        status: ProductStatus.ACTIVE,
-        userId,
-        categoryId: categoryExists.id,
-      },
-      include: {
-        category: true,
-        user: {
-          select: { id: true, name: true, telegram: true, institute: true },
-        },
-      },
+      data: { ...data, status: ProductStatus.ACTIVE, userId },
+      include: listingRelations,
     });
 
     res.status(201).json({
