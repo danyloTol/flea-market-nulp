@@ -4,6 +4,13 @@ import { Link, useParams } from 'react-router-dom'
 import { getProductDetails, type ProductDetails } from '../api/productDetails'
 import { getSellerContact } from '../utils/sellerContact'
 
+function SellerAvatar({ url }: { url?: string | null }) {
+  const [failed, setFailed] = useState(false)
+  return url && !failed
+    ? <img src={url} alt="" className="size-full rounded-full object-cover" onError={() => setFailed(true)} />
+    : <UserRound aria-hidden="true" className="size-6" />
+}
+
 interface ProductImage {
   url: string
   alt: string
@@ -197,7 +204,7 @@ export default function ProductDetailPage() {
             <h2 id="seller-heading" className="text-lg font-semibold text-slate-900 dark:text-slate-100">Продавець</h2>
             <div className="mt-4 flex items-start gap-3">
               <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#244393] dark:bg-slate-800 dark:text-blue-400">
-                <UserRound aria-hidden="true" className="size-6" />
+                <SellerAvatar key={product.user.avatarUrl} url={product.user.avatarUrl} />
               </span>
               <div className="min-w-0">
                 <p className="font-semibold break-words text-slate-900 dark:text-slate-100">{product.user.name}</p>

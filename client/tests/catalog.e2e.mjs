@@ -162,7 +162,8 @@ async function respond(event) {
     const product = products.find((item) => item.id === url.pathname.split('/').at(-1))
     return product ? fulfill({ ...product, categoryId: product.category.id,
       images: product.id === 'listing-2' ? photoUrls : product.images,
-      description: 'A test listing with a full description', user: student }) : fulfill({ message: 'Not found' }, 404)
+      description: 'A test listing with a full description', user: { ...student,
+        avatarUrl: product.id === 'listing-1' ? base + '/favicon.svg' : null } }) : fulfill({ message: 'Not found' }, 404)
   }
   requests.push(Object.fromEntries(query))
   if (mode === 'offline') return send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'InternetDisconnected' })
@@ -381,6 +382,9 @@ try {
   })
   await test('product route uses the details API and retains the actual listing title', async () => {
     await navigate('/product/listing-1')
+    await waitFor('document.querySelector("[aria-labelledby=seller-heading] img")?.naturalWidth > 0')
+    await evaluate('document.querySelector("[aria-labelledby=seller-heading] img").dispatchEvent(new Event("error"))')
+    await waitFor('document.querySelector("[aria-labelledby=seller-heading] span > svg")')
     await waitFor('document.querySelector("h1")?.textContent.trim() === "Оголошення 1"')
   })
   await test('listing editor checks ownership, prefills the form and patches only changed fields', async () => {

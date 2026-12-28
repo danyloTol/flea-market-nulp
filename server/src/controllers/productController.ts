@@ -152,6 +152,7 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
             id: true,
             name: true,
             email: true,
+            avatarUrl: true,
             telegram: true,
             showEmail: true,
             showTelegram: true,

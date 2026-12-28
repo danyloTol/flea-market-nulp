@@ -51,9 +51,11 @@ async function createProfileApp(count = 4) {
     } },
     category: { findUnique: async ({ where }) => where.id === 'category' ? { id: where.id } : null },
     product: {
-      findFirst: async ({ where }) => {
+      findFirst: async ({ where, include }) => {
         const product = state.products.find(item => item.id === where.id)
-        return product && { ...product, user: { ...users[0], ...state.privacy } }
+        const seller = { ...users[0], avatarUrl: 'https://example.org/photo.jpg', avatarPublicId: 'private', ...state.privacy }
+        const user = Object.fromEntries(Object.keys(include.user.select).map(key => [key, seller[key]]))
+        return product && { ...product, user }
       },
       findMany: async (query) => {
         checkFailure('list')

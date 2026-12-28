@@ -17,6 +17,8 @@ test('public listing details redact each private contact and omit visibility fla
     assert.equal(user.email, showEmail ? 'ostap@example.com' : null)
     assert.equal(user.telegram, showTelegram ? '@ostap_lpnu' : null)
     assert.equal(user.showEmail, undefined)
+    assert.equal(user.avatarUrl, 'https://example.org/photo.jpg')
+    assert.equal(user.avatarPublicId, undefined)
     assert.equal(user.showTelegram, undefined)
   }
 })

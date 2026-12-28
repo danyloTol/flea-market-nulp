@@ -61,7 +61,7 @@ export const schemas = {
   User: object(account),
   Profile: object({ ...account, createdAt, showEmail: { type: 'boolean' }, showTelegram: { type: 'boolean' } }),
   Seller: object({ id, name, institute: seller.institute }),
-  SellerDetails: object({ ...seller, email: { ...email, nullable: true }, createdAt }),
+  SellerDetails: object({ ...seller, avatarUrl: account.avatarUrl, email: { ...email, nullable: true }, createdAt }),
   ModerationUser: object(moderation),
   ModerationListResponse: object({
     users: { type: 'array', items: ref('ModerationListItem') },
