@@ -39,8 +39,12 @@ export default function ProductCatalog({ title }: { title: string }) {
     onlyFree: searchParams.get('onlyFree') === 'true',
   }
   const requestedPage = Number(searchParams.get('page'))
+  const sortBy = searchParams.get('sortBy') === 'price' ? 'price' : 'createdAt'
+  const order = searchParams.get('order') === 'asc' ? 'asc' : 'desc'
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
   const query = createProductsQuery({
+    sortBy: sortBy === 'price' ? sortBy : undefined,
+    order: order === 'asc' ? order : undefined,
     search: searchParams.get('q')?.trim(),
     categoryId: filters.category === 'all' ? undefined : filters.category,
     location: filters.location === 'all' ? undefined : filters.location,
@@ -137,7 +141,8 @@ export default function ProductCatalog({ title }: { title: string }) {
         />
 
         <section className="min-w-0 flex-1" aria-busy={!hasError && isLoading}>
-          <div className="mb-6">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
             <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-slate-100">
               {title}
             </h1>
@@ -146,6 +151,24 @@ export default function ProductCatalog({ title }: { title: string }) {
                 Знайдено оголошень: {pagination.total}
               </p>
             )}
+            </div>
+            <select aria-label="Сортування" value={sortBy + '-' + order}
+              className="min-h-11 max-w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              onChange={event => {
+                const [field, direction] = event.target.value.split('-')
+                const next = new URLSearchParams(searchParams)
+                next.delete('page')
+                if (field === 'price') next.set('sortBy', field)
+                else next.delete('sortBy')
+                if (direction === 'asc') next.set('order', direction)
+                else next.delete('order')
+                setSearchParams(next)
+              }}>
+              <option value="createdAt-desc">Спочатку новіші</option>
+              <option value="createdAt-asc">Спочатку старіші</option>
+              <option value="price-asc">Спочатку дешевші</option>
+              <option value="price-desc">Спочатку дорожчі</option>
+            </select>
           </div>
 
           {favorites.error && (

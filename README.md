@@ -15,6 +15,12 @@ FleaMarket NULP is a student marketplace for Lviv Polytechnic National Universit
 
 Sold items remain in the seller’s profile and disappear from the active catalog.
 
+## Catalog and listing details
+
+Run `npx prisma migrate deploy` from `server/` against the portfolio database before starting the new API. Migration `20261229190000_add_product_condition` leaves existing listings unclassified. Owners can choose new, used or unspecified when creating or editing a listing.
+
+Sort by price or publication date in either direction. Listing links preserve the source page, filters and sorting when navigating back in the app. Details include a swipeable full-screen gallery, sharing and up to four other active listings in the same category.
+
 ## Public sellers
 
 Open a seller from a listing or visit `/users/:id`. The public API (`GET /api/users/:id?page=1`) returns basic profile information and 12 active listings per page. Blocked and missing sellers both return 404.

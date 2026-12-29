@@ -106,6 +106,16 @@ test('database errors produce HTTP 500 without leaking internal details', async 
   assert.deepEqual(await response.json(), { message: 'Помилка сервера при отриманні власних оголошень' })
 })
 
+test('listing condition is nullable and distinct from sale status', async t => {
+  const app = await fixture(t)
+  for (const condition of ['NEW', 'USED', null]) {
+    const result = await edit(app, { condition })
+    assert.equal(result.status, 200)
+    assert.equal((await result.json()).product.condition, condition)
+  }
+  assert.equal((await edit(app, { condition: 'SOLD' })).status, 400)
+})
+
 function edit(app, body, id = 'product-2', user = 'owner-a') {
   return fetch(app.url + '/api/products/' + id, {
     method: 'PATCH',

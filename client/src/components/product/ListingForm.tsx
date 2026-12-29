@@ -79,6 +79,7 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
   const [title, setTitle] = useState(initial?.title ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [category, setCategory] = useState(initial?.categoryId ?? '');
+  const [condition, setCondition] = useState(initial?.condition ?? null);
   const [categories, setCategories] = useState<ProductCategory[] | null>(null);
   const [categoryError, setCategoryError] = useState(false);
   const [categoryAttempt, setCategoryAttempt] = useState(0);
@@ -260,6 +261,7 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
         description: description.trim(),
         price: isFree ? 0 : Number(price),
         categoryId: category,
+        condition,
         location,
         images,
       });
@@ -433,6 +435,17 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
               <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.title}</p>
             )}
           </div>
+
+          <label className="block text-sm font-medium text-gray-700 dark:text-slate-300">
+            Стан товару
+            <select id="listing-condition" value={condition ?? ''}
+              onChange={e => setCondition(e.target.value === 'NEW' ? 'NEW' : e.target.value === 'USED' ? 'USED' : null)}
+              className="mt-1.5 block w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-3 dark:border-slate-700 dark:bg-slate-800">
+              <option value="">Не вказано</option>
+              <option value="NEW">Новий</option>
+              <option value="USED">Вживаний</option>
+            </select>
+          </label>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>

@@ -67,9 +67,7 @@ async function listProducts(req: Request, res: Response, where: Prisma.ProductWh
         where,
         skip,
         take,
-        orderBy: {
-          [sortField]: sortOrder,
-        },
+        orderBy: [{ [sortField]: sortOrder }, { id: 'desc' }],
         include: {
           category: {
             select: { id: true, name: true, slug: true },
@@ -189,6 +187,7 @@ const listingRelations = {
 };
 
 type ListingFields = {
+  condition?: 'NEW' | 'USED' | null;
   title: string;
   description: string;
   location: string;
@@ -206,12 +205,17 @@ async function listingFields(body: unknown, res: Response, partial: boolean) {
   };
   if (!body || typeof body !== 'object' || Array.isArray(body)) return invalid('Некоректні дані оголошення');
   const fields = Object.keys(body);
-  const allowed = ['title', 'description', 'location', 'categoryId', 'price', 'images'];
+  const allowed = ['title', 'description', 'location', 'categoryId', 'price', 'images', 'condition'];
   if (partial && (!fields.length || fields.some(key => !allowed.includes(key)))) {
     return invalid('Передайте лише доступні для редагування поля оголошення');
   }
   const { title, description, location, categoryId, price = 0, images = [] } = body as Record<string, unknown>;
   const data: Partial<ListingFields> = {};
+  if (fields.includes('condition')) {
+    const { condition } = body as Record<string, unknown>;
+    if (condition !== null && condition !== 'NEW' && condition !== 'USED') return invalid('Невідомий стан товару');
+    data.condition = condition;
+  }
   if (!partial || fields.includes('title')) {
     if (typeof title !== 'string' || title.trim().length < 4 || title.trim().length > 80) {
       return invalid('Назва має містити від 4 до 80 символів');

@@ -7,6 +7,11 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum ProductCondition {
+  NEW
+  USED
+}
+
 enum ProductStatus {
   ACTIVE
   SOLD
@@ -72,6 +77,7 @@ model Product {
   images      String[]
   location    String
   status      ProductStatus @default(ACTIVE)
+  condition   ProductCondition?
   createdAt   DateTime      @default(now())
 
   userId      String

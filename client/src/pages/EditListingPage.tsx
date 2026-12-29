@@ -31,7 +31,7 @@ function Editor({ id, owner, token }: { id: string; owner: string; token: string
       }
       if (product.userId !== owner) return setResult({ error: 'Редагувати можна лише власні оголошення.' })
       const { title, description, price, location, categoryId, images } = product
-      setResult({ initial: { title, description, price, location, categoryId, images } })
+      setResult({ initial: { title, description, price, location, categoryId, images, condition: product.condition ?? null } })
     }, () => {
       if (!controller.signal.aborted) setResult({ error: 'Не вдалося завантажити оголошення.', retry: true })
     })

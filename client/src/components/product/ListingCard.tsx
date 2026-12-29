@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { MapPin, Heart, ImageOff } from 'lucide-react'
 import type { Product } from '../../api/products'
 
@@ -31,13 +31,15 @@ interface Props {
 
 export default function ListingCard({ product, isFav, disabled, onToggle, sold }: Props) {
   const publishedAt = new Date(product.createdAt)
+  const { pathname, search, state } = useLocation()
+  const back = pathname.startsWith('/product/') ? state?.back : pathname + search
   const hasValidDate = !Number.isNaN(publishedAt.getTime())
   return (
     <article
       className="group min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs transition-all hover:border-gray-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
     >
       <div className="relative aspect-4/3 overflow-hidden bg-gray-100 dark:bg-slate-800">
-        <Link to={`/product/${product.id}`}>
+        <Link to={`/product/${product.id}`} state={{ back }}>
           <CatalogImage url={product.images[0]} title={product.title} />
         </Link>
 
@@ -68,9 +70,10 @@ export default function ListingCard({ product, isFav, disabled, onToggle, sold }
       <div className="p-4">
         <span className="text-xs font-medium text-gray-500 dark:text-slate-400">
           {product.category.name}
+          {product.condition && (product.condition === 'NEW' ? ' · Новий' : ' · Вживаний')}
         </span>
 
-        <Link to={`/product/${product.id}`}>
+        <Link to={`/product/${product.id}`} state={{ back }}>
           <h2 className="mt-1 line-clamp-2 min-w-0 break-words [overflow-wrap:anywhere] text-base font-semibold text-gray-900 transition-colors group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400">
             {product.title}
           </h2>
