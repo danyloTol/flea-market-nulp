@@ -101,6 +101,24 @@ const patchProfile = (token, body) => fetch(base + '/api/users/me', {
   body: JSON.stringify(body),
 })
 
+test('public seller pages select only public fields and paginate active listings', async t => {
+  let query
+  t.mock.method(db.user, 'findUnique', args => {
+    query = args
+    return args.where.id === 'alice' ? { name: 'Alice', products: [], _count: { products: 13 } } : null
+  })
+  const res = await fetch(base + '/api/users/alice?page=2')
+  assert.equal(res.status, 200)
+  assert.deepEqual((await res.json()).pagination, { total: 13, page: 2, limit: 12, totalPages: 2 })
+  assert.deepEqual(query.where, { id: 'alice', bannedAt: null })
+  assert.deepEqual(Object.keys(query.select).sort(), ['_count', 'avatarUrl', 'createdAt', 'id', 'institute', 'name', 'products'])
+  assert.equal(query.select.products.skip, 12)
+  assert.deepEqual(query.select.products.where, { status: 'ACTIVE' })
+  assert.deepEqual(query.select._count.select.products.where, { status: 'ACTIVE' })
+  assert.equal((await fetch(base + '/api/users/unavailable')).status, 404)
+  assert.equal((await fetch(base + '/api/users/alice?page=-1')).status, 400)
+})
+
 test('profile updates normalize contacts, preserve omitted fields and clear optional values', async () => {
   const { token } = await issue()
   const response = await patchProfile(token, {

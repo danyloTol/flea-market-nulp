@@ -13,6 +13,7 @@ export const openApi = {
   },
   servers: [{ url: '/api' }],
   tags: [
+    { name: 'Sellers', description: 'Public seller profiles' },
     { name: 'Health', description: 'API availability' },
     { name: 'Auth', description: 'Accounts and sessions' },
     { name: 'Products', description: 'Public catalog and listing management' },

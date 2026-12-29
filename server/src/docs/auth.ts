@@ -43,6 +43,19 @@ const avatarResponses = {
 };
 
 export const authPaths = {
+  '/users/{id}': {
+    get: {
+      tags: ['Sellers'], operationId: 'getSeller', summary: 'Public seller and active listings, newest first',
+      parameters: [
+        { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+        { in: 'query', name: 'page', schema: { type: 'integer', minimum: 1, maximum: 1000000, default: 1 } },
+      ],
+      responses: {
+        200: jsonResponse('Up to 12 active listings. Contacts are available on listing details only.', schemaRef('SellerPage')),
+        400: responseRef('BadRequest'), 404: responseRef('NotFound'), 500: responseRef('ServerError'),
+      },
+    },
+  },
   '/users/me/password': {
     patch: {
       tags: ['Auth'], operationId: 'changePassword', security: [{ bearerAuth: [] }],

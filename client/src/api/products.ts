@@ -38,6 +38,20 @@ interface ProductsQuery {
   limit: number
 }
 
+export interface SellerPageData extends ProductsResponse {
+  profile: { id: string; name: string; avatarUrl: string | null; institute: string | null; createdAt: string }
+}
+
+export async function getSeller(id: string, page: number, signal: AbortSignal) {
+  const response = await apiFetch('/users/' + encodeURIComponent(id) + '?page=' + page, { signal })
+  if (response.status === 404) return null
+  const result = await readJson<SellerPageData>(response)
+  if (result.profile?.id !== id || typeof result.profile.name !== 'string' ||
+      !Number.isFinite(Date.parse(result.profile.createdAt)) || !Array.isArray(result.data) ||
+      !Number.isInteger(result.pagination?.totalPages)) throw invalidResponse()
+  return result
+}
+
 export interface CatalogOptions {
   categories: FilterOption[]
   locations: FilterOption[]

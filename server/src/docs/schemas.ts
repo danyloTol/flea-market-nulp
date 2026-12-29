@@ -60,6 +60,10 @@ export const schemas = {
   Role: { type: 'string', enum: ['USER', 'MODERATOR'] },
   User: object(account),
   Profile: object({ ...account, createdAt, showEmail: { type: 'boolean' }, showTelegram: { type: 'boolean' } }),
+  SellerPage: object({
+    profile: object({ id, name, createdAt, institute: seller.institute, avatarUrl: account.avatarUrl }),
+    data: { type: 'array', items: ref('OwnProduct') }, pagination: ref('Pagination'),
+  }),
   Seller: object({ id, name, institute: seller.institute }),
   SellerDetails: object({ ...seller, avatarUrl: account.avatarUrl, email: { ...email, nullable: true }, createdAt }),
   ModerationUser: object(moderation),

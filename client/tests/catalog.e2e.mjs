@@ -136,6 +136,13 @@ async function respond(event) {
     if (rejectEdit) return fulfill({ message: 'Test save failure' }, 500)
     return fulfill({ product: { ...products[1], ...listingPatch } })
   }
+  if (url.pathname.startsWith('/api/users/') && event.request.method === 'GET') {
+    if (!url.pathname.endsWith('/student-id')) return fulfill({}, 404)
+    const page = Number(query.get('page'))
+    return fulfill({ profile: { id: 'student-id', name: 'Seller', createdAt: products[0].createdAt },
+      data: products.slice((page - 1) * 12, Math.min(page * 12, 13)),
+      pagination: { page, limit: 12, totalPages: 2, total: 13 } })
+  }
   if (url.pathname.startsWith('/api/users/me')) {
     assert.equal(event.request.headers.Authorization ?? event.request.headers.authorization, 'Bearer browser-test-token-' + account)
     const action = event.request.method + ' ' + url.pathname
@@ -387,6 +394,16 @@ try {
     await evaluate('document.querySelector("[aria-labelledby=seller-heading] img").dispatchEvent(new Event("error"))')
     await waitFor('document.querySelector("[aria-labelledby=seller-heading] span > svg")')
     await waitFor('document.querySelector("h1")?.textContent.trim() === "Оголошення 1"')
+  })
+  await test('public seller link, active listings, pagination and unavailable profile', async () => {
+    await navigate('/product/listing-1')
+    await waitFor('document.querySelector("a[href*=student-id]")')
+    await evaluate('document.querySelector("a[href*=student-id]").click()')
+    await waitFor('document.querySelectorAll("article").length === 12 && document.querySelector("h1").textContent === "Seller"')
+    await navigate('/users/student-id?page=2')
+    await waitFor('document.querySelectorAll("article").length === 1')
+    await navigate('/users/unknown')
+    await waitFor('document.querySelector("h1")?.textContent.includes("недоступний")')
   })
   await test('listing editor checks ownership, prefills the form and patches only changed fields', async () => {
     await navigate('/product/listing-2/edit')

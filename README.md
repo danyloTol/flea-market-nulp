@@ -15,6 +15,10 @@ FleaMarket NULP is a student marketplace for Lviv Polytechnic National Universit
 
 Sold items remain in the seller’s profile and disappear from the active catalog.
 
+## Public sellers
+
+Open a seller from a listing or visit `/users/:id`. The public API (`GET /api/users/:id?page=1`) returns basic profile information and 12 active listings per page. Blocked and missing sellers both return 404.
+
 ## Account settings (portfolio branch)
 
 Apply the `20261228150000_add_profile_settings` migration before starting the updated API. Open the settings tab in your profile to edit your name, institute, Telegram, contact visibility, avatar and password. Email and Telegram are public on listing details by default. Catalog and favorites summaries omit both contacts.
