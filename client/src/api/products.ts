@@ -8,7 +8,10 @@ export interface ProductCategory {
   slug: string
 }
 
+export type ProductCondition = 'NEW' | 'USED' | null
+
 export interface Product {
+  condition?: ProductCondition
   id: string
   title: string
   price: number
@@ -29,6 +32,8 @@ export interface ProductsResponse {
 }
 
 interface ProductsQuery {
+  sortBy?: 'price' | 'createdAt'
+  order?: 'asc' | 'desc'
   search?: string
   categoryId?: string
   location?: string
@@ -58,6 +63,7 @@ export interface CatalogOptions {
 }
 
 export interface CreateProductPayload {
+  condition?: ProductCondition
   title: string
   description: string
   price: number

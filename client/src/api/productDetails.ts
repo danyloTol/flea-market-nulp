@@ -1,5 +1,7 @@
+import type { ProductCondition } from './products'
 import { apiFetch, invalidResponse, readJson } from './http.ts'
 export interface ProductDetails {
+  condition?: ProductCondition
   id: string
   userId?: string
   categoryId?: string
@@ -22,6 +24,7 @@ function isProductDetails(value: unknown): value is ProductDetails {
   if (!value || typeof value !== 'object') return false
   const product = value as Partial<ProductDetails>
   return typeof product.id === 'string'
+    && (product.condition == null || product.condition === 'NEW' || product.condition === 'USED')
     && typeof product.title === 'string'
     && typeof product.description === 'string'
     && typeof product.price === 'number' && Number.isFinite(product.price)

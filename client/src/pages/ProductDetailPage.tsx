@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type TouchEvent } from 'react'
+import { ChevronLeft, ChevronRight, Maximize2, Share2, X } from 'lucide-react'
+import ListingGrid from '../components/product/ListingGrid'
+import { getProducts, createProductsQuery, type Product } from '../api/products'
 import { ArrowLeft, GraduationCap, ImageOff, LoaderCircle, Mail, MapPin, Send } from 'lucide-react'
 import SellerAvatar from '../components/product/SellerAvatar'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { getProductDetails, type ProductDetails } from '../api/productDetails'
 import { getSellerContact } from '../utils/sellerContact'
 
@@ -48,12 +51,33 @@ function ProductPhoto({ image, thumbnail = false }: { image: ProductImage; thumb
 function ProductGallery({ images }: { images: readonly ProductImage[] }) {
   const [selectedIndex, setSelectedIndex] = useState(0)
   const selectedImage = images[selectedIndex]
+  const dialog = useRef<HTMLDialogElement>(null)
+  const start = useRef<{ clientX: number; clientY: number } | null>(null)
+  function move(step: number) {
+    if (images.length > 1) setSelectedIndex(i => (i + step + images.length) % images.length)
+  }
+  const swipe = {
+    onTouchStart(e: TouchEvent) {
+      start.current = e.touches.length === 1 ? e.touches[0] : null
+    },
+    onTouchEnd(e: TouchEvent) {
+      if (!start.current) return
+      const dx = e.changedTouches[0].clientX - start.current.clientX
+      const dy = e.changedTouches[0].clientY - start.current.clientY
+      start.current = null
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) move(dx < 0 ? 1 : -1)
+    },
+  }
 
   return (
     <section aria-label="Фотографії товару" className="min-w-0">
       <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         {selectedImage ? (
-          <ProductPhoto key={selectedImage.url} image={selectedImage} />
+          <button type="button" {...swipe} onClick={() => dialog.current?.showModal()} aria-label="Розгорнути фото"
+            className="relative size-full cursor-zoom-in touch-pan-y">
+            <ProductPhoto key={selectedImage.url} image={selectedImage} />
+            <Maximize2 className="absolute top-3 right-3 size-9 rounded-full bg-black/60 p-2 text-white" />
+          </button>
         ) : (
           <div className="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
             <ImageOff aria-hidden="true" className="size-12" />
@@ -67,6 +91,22 @@ function ProductGallery({ images }: { images: readonly ProductImage[] }) {
         )}
       </div>
 
+      {selectedImage && <dialog ref={dialog} aria-label="Перегляд фотографій"
+        className="fixed inset-0 m-auto h-dvh max-h-none w-screen max-w-none bg-black text-white backdrop:bg-black"
+        onKeyDown={e => {
+          if (e.key === 'ArrowRight') move(1)
+          if (e.key === 'ArrowLeft') move(-1)
+        }}>
+        <div {...swipe} className="h-full touch-pan-y">
+          <ProductPhoto key={selectedImage.url} image={selectedImage} />
+        </div>
+        <button aria-label="Закрити фото" className="absolute top-4 right-4 cursor-pointer rounded-full bg-black/60 p-3" onClick={() => dialog.current?.close()}><X /></button>
+        {images.length > 1 && <>
+          <button aria-label="Попереднє фото" className="absolute top-1/2 left-2 cursor-pointer rounded-full bg-black/60 p-3" onClick={() => move(-1)}><ChevronLeft /></button>
+          <button aria-label="Наступне фото" className="absolute top-1/2 right-2 cursor-pointer rounded-full bg-black/60 p-3" onClick={() => move(1)}><ChevronRight /></button>
+          <p aria-live="polite" className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-4 py-1">{selectedIndex + 1} / {images.length}</p>
+        </>}
+      </dialog>}
       {images.length > 1 && (
         <div role="group" aria-label="Вибрати фотографію" className="mt-4 flex min-w-0 gap-3 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-x-visible">
           {images.map((image, index) => (
@@ -91,7 +131,53 @@ function ProductGallery({ images }: { images: readonly ProductImage[] }) {
   )
 }
 
+function RelatedListings({ id, categoryId }: { id: string; categoryId: string }) {
+  const [items, setItems] = useState<Product[]>([])
+  useEffect(() => {
+    const controller = new AbortController()
+    getProducts(createProductsQuery({ categoryId, limit: 5, page: 1 }), controller.signal)
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setItems(data.filter(item => item.id !== id).slice(0, 4))
+      })
+      .catch(() => { /* Related listings are optional. */ })
+    return () => controller.abort()
+  }, [categoryId, id])
+  if (!items.length) return null
+  return <section className="mt-10" aria-labelledby="similar-heading">
+    <h2 id="similar-heading" className="mb-5 text-xl font-bold text-slate-900 dark:text-slate-100">Схожі оголошення</h2>
+    <ListingGrid products={items} />
+  </section>
+}
+
+function ShareListing({ title }: { title: string }) {
+  const [message, setMessage] = useState('')
+  async function share() {
+    const url = location.origin + location.pathname
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, url })
+        return
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') return
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      setMessage('Посилання скопійовано')
+    } catch {
+      setMessage(url)
+    }
+  }
+  return <div className="text-sm text-blue-700 dark:text-blue-300">
+    <button className="flex min-h-11 cursor-pointer items-center gap-2 font-medium" onClick={share}><Share2 size={17} />Поділитися</button>
+    {message && <span role="status" className="break-all select-all">{message}</span>}
+  </div>
+}
+
 export default function ProductDetailPage() {
+  const { state } = useLocation()
+  const back = typeof state?.back === 'string' && /^\/(catalog|favorites|users\/[\w-]+)?(\?|$)/.test(state.back)
+    ? state.back : '/catalog'
   const { id } = useParams<{ id: string }>()
   const [result, setResult] = useState<ProductResult | null>(null)
   const [retry, setRetry] = useState(0)
@@ -164,9 +250,9 @@ export default function ProductDetailPage() {
 
   return (
     <article className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
-      <Link to="/" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-slate-600 hover:text-[#244393] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393] dark:text-slate-400 dark:hover:text-blue-400">
+      <Link to={back} className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-slate-600 hover:text-[#244393] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393] dark:text-slate-400 dark:hover:text-blue-400">
         <ArrowLeft aria-hidden="true" className="size-4" />
-        На головну
+        {back.startsWith('/users/') ? 'До продавця' : back.startsWith('/favorites') ? 'До обраного' : back.startsWith('/catalog') ? 'До каталогу' : 'На головну'}
       </Link>
 
       <div className="mt-3 grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-10">
@@ -178,6 +264,7 @@ export default function ProductDetailPage() {
             <p className="mt-4 text-3xl font-bold text-[#244393] dark:text-blue-400 sm:text-4xl">
               {product.price === 0 ? 'Безкоштовно' : priceFormatter.format(product.price)}
             </p>
+            <ShareListing key={product.id} title={product.title} />
           </div>
 
           <dl className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
@@ -185,6 +272,10 @@ export default function ProductDetailPage() {
               <dt className="text-sm text-slate-500 dark:text-slate-400">Категорія</dt>
               <dd className="mt-1 font-medium text-slate-900 dark:text-slate-100">{product.category.name}</dd>
             </div>
+            {product.condition && <div>
+              <dt className="text-sm text-slate-500 dark:text-slate-400">Стан товару</dt>
+              <dd className="mt-1 font-medium text-slate-900 dark:text-slate-100">{product.condition === 'NEW' ? 'Новий' : 'Вживаний'}</dd>
+            </div>}
             <div>
               <dt className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
                 <MapPin aria-hidden="true" className="size-4 shrink-0" />
@@ -244,6 +335,7 @@ export default function ProductDetailPage() {
           <p className="mt-4 whitespace-pre-line break-words [overflow-wrap:anywhere] leading-7 text-slate-700 dark:text-slate-300">{product.description}</p>
         </section>
       </div>
+      {product.categoryId && <RelatedListings key={product.id} id={product.id} categoryId={product.categoryId} />}
     </article>
   )
 }
