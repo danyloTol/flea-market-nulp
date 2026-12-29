@@ -183,6 +183,8 @@ async function respond(event) {
     (!query.has('location') || p.location.includes(query.get('location'))) &&
     (!query.has('minPrice') || p.price >= Number(query.get('minPrice'))) &&
     (!query.has('maxPrice') || p.price <= Number(query.get('maxPrice'))))
+  if (query.get('sortBy') === 'price') filtered.sort((a, b) =>
+    (a.price - b.price) * (query.get('order') === 'asc' ? 1 : -1))
   const page = Number(query.get('page') || 1)
   const limit = Number(query.get('limit') || 12)
   const payload = { data: filtered.slice((page - 1) * limit, page * limit),
@@ -395,6 +397,51 @@ try {
     await waitFor('document.querySelector("[aria-labelledby=seller-heading] span > svg")')
     await waitFor('document.querySelector("h1")?.textContent.trim() === "Оголошення 1"')
   })
+  await test('catalog improvements retain sorting and filters when returning from a listing', async () => {
+    await navigate('/catalog?categoryId=electronics-uuid&page=2')
+    await evaluate(`(() => {
+      const sort = document.querySelector('select[aria-label="Сортування"]')
+      sort.value = 'price-asc'
+      sort.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await waitFor('location.search.includes("sortBy=price") && !location.search.includes("page=")')
+    await loaded()
+    const original = await evaluate('location.search')
+    assert.equal((await params()).get('categoryId'), 'electronics-uuid')
+    assert.equal((await params()).get('order'), 'asc')
+    const listing = await evaluate('document.querySelector("article a").pathname')
+    await evaluate('document.querySelector("article a").click()')
+    await waitFor('document.querySelector("#similar-heading")')
+    assert.equal(await evaluate(`!!document.querySelector('section[aria-labelledby=similar-heading] a[href="${listing}"]')`), false)
+    await evaluate('document.querySelector("article > a").click()')
+    await waitFor('location.pathname === "/catalog"')
+    assert.equal(await evaluate('location.search'), original)
+  })
+
+  await test('catalog improvements gallery supports buttons, keyboard, swipes and sharing fallback', async () => {
+    await navigate('/product/listing-2')
+    await waitFor('document.querySelector("dialog")')
+    await evaluate('document.querySelector("button[aria-label=\\"Розгорнути фото\\"]").click()')
+    await waitFor('document.querySelector("dialog[open]")')
+    await evaluate(`document.querySelector('dialog button[aria-label="Наступне фото"]').click()`)
+    await waitFor('document.querySelector("dialog p").textContent === "2 / 2"')
+    await evaluate('document.querySelector("dialog").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true}))')
+    await waitFor('document.querySelector("dialog p").textContent === "1 / 2"')
+    await evaluate(`(() => {
+      const el = document.querySelector('dialog > div')
+      for (const [type, x] of [['touchstart', 160], ['touchend', 10]]) {
+        const touch = new Touch({identifier: 1, target: el, clientX: x, clientY: 50})
+        el.dispatchEvent(new TouchEvent(type, {bubbles:true, touches:[touch], changedTouches:[touch]}))
+      }
+    })()`)
+    await waitFor('document.querySelector("dialog p").textContent === "2 / 2"')
+    await evaluate(`document.querySelector('dialog button[aria-label="Закрити фото"]').click()
+      Object.defineProperty(navigator, 'share', {value: undefined})
+      Object.defineProperty(navigator, 'clipboard', {value: {writeText: url => window.copied = url}})`)
+    await click('Поділитися')
+    await waitFor('window.copied === location.href')
+  })
+
   await test('public seller link, active listings, pagination and unavailable profile', async () => {
     await navigate('/product/listing-1')
     await waitFor('document.querySelector("a[href*=student-id]")')
@@ -423,9 +470,14 @@ try {
     assert.equal(await evaluate('document.querySelector("#listing-title").value'), products[1].title)
     assert.equal(await evaluate('document.querySelector("#listing-location").value'), products[1].location)
     await input('#listing-title', 'Updated title')
+    await evaluate(`(() => {
+      const condition = document.querySelector('#listing-condition')
+      condition.value = 'USED'
+      condition.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
     await evaluate('document.querySelector("#listing-title").form.requestSubmit()')
     await waitFor('location.pathname === "/product/listing-2"')
-    assert.deepEqual(listingPatch, { title: 'Updated title' })
+    assert.deepEqual(listingPatch, { title: 'Updated title', condition: 'USED' })
     authenticated = false
   })
   await test('edit mixes saved and new photos, changes cover and retries without uploading twice', async () => {
