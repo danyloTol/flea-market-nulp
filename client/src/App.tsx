@@ -10,6 +10,7 @@ import AuthPage from './pages/AuthPage'
 import CreateListingPage from './pages/CreateListingPage'
 import EditListingPage from './pages/EditListingPage'
 import ProductDetailPage from './pages/ProductDetailPage'
+import SellerPage from './pages/SellerPage'
 import ProfilePage from './pages/ProfilePage'
 import ModerationPage from './pages/ModerationPage'
 
@@ -29,6 +30,7 @@ function App() {
                 <Route path="/product/:id/edit" element={<EditListingPage />} />
                 <Route path="/login" element={<AuthPage />} />
                 <Route path="/create" element={<CreateListingPage />} />
+                <Route path="/users/:id" element={<SellerPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/moderation" element={<ModerationPage />} />
                 <Route

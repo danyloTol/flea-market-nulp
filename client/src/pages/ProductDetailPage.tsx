@@ -1,15 +1,9 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, GraduationCap, ImageOff, LoaderCircle, Mail, MapPin, Send, UserRound } from 'lucide-react'
+import { ArrowLeft, GraduationCap, ImageOff, LoaderCircle, Mail, MapPin, Send } from 'lucide-react'
+import SellerAvatar from '../components/product/SellerAvatar'
 import { Link, useParams } from 'react-router-dom'
 import { getProductDetails, type ProductDetails } from '../api/productDetails'
 import { getSellerContact } from '../utils/sellerContact'
-
-function SellerAvatar({ url }: { url?: string | null }) {
-  const [failed, setFailed] = useState(false)
-  return url && !failed
-    ? <img src={url} alt="" className="size-full rounded-full object-cover" onError={() => setFailed(true)} />
-    : <UserRound aria-hidden="true" className="size-6" />
-}
 
 interface ProductImage {
   url: string
@@ -208,6 +202,10 @@ export default function ProductDetailPage() {
               </span>
               <div className="min-w-0">
                 <p className="font-semibold break-words text-slate-900 dark:text-slate-100">{product.user.name}</p>
+                {product.userId && <Link to={'/users/' + encodeURIComponent(product.userId)}
+                  className="mt-1 inline-block text-sm font-medium text-blue-700 hover:underline dark:text-blue-300">
+                  Усі оголошення продавця →
+                </Link>}
                 {product.user.institute && (
                   <dl className="mt-2 space-y-2 text-sm leading-6 text-slate-600 dark:text-slate-400">
                     <div>
