@@ -15,6 +15,14 @@ FleaMarket NULP is a student marketplace for Lviv Polytechnic National Universit
 
 Sold items remain in the seller’s profile and disappear from the active catalog.
 
+## Account recovery
+
+Apply the migrations in `server` with `npx prisma migrate deploy`. Set `APP_ORIGIN` to the frontend origin (HTTPS in production), `RESEND_API_KEY` to a server-only sending key and `RESEND_FROM` to the sender address. Restart the API. For local testing, use `http://localhost:5173` and `onboarding@resend.dev` with your own Resend account email. Verify a sending domain before using other recipients. Disable email link tracking for reset links.
+
+Open “Забули пароль?” on the login page. Only the latest issued link works for 15 minutes. Opening it does not consume it. After a successful reset, sign in again. Existing sessions are revoked. Password changes and bans invalidate pending links.
+
+Delivery runs in the API process after the generic 202 response, without a durable queue. Requests are limited per process to 3 per email and 20 per IP per 15 minutes, with a 60-second per-account cooldown in PostgreSQL. Reset attempts are limited to 30 per IP per 15 minutes. Check proxy addressing before deployment and use a shared limiter for multiple instances.
+
 ## Cloudinary cleanup
 
 Run `npx prisma migrate deploy` in `server` before starting this version. Use a dedicated database and Cloudinary folder per environment. Do not copy production media records into another environment with matching Cloudinary credentials and folder.
