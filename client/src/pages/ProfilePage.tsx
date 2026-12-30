@@ -31,6 +31,7 @@ type SettingsProps = {
 export type ListingStatus = 'active' | 'sold'
 
 export type StudentListing = {
+  hiddenReason?: string | null
   id: string | number
   title: string
   price: number
@@ -309,14 +310,16 @@ function ListingCard({ listing, disabled, pending, onStatusChange, onDelete }: {
             </span>
           )}
         </div>
-        <Link
+        {listing.hiddenReason ? <p className="break-words text-sm text-amber-700 dark:text-amber-300">
+          Приховано модератором. Причина — {listing.hiddenReason}
+        </p> : <Link
           to={`/product/${encodeURIComponent(String(listing.id))}`}
           className="mt-auto inline-flex w-fit items-center rounded-lg text-sm font-semibold text-[#244393] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393] dark:text-blue-400 dark:focus-visible:outline-blue-400"
         >
           Переглянути оголошення
-        </Link>
+        </Link>}
         <div className="flex flex-wrap gap-2">
-          {!disabled && (
+          {!disabled && !listing.hiddenReason && (
             <Link to={`/product/${encodeURIComponent(listing.id)}/edit`}
               className="inline-flex min-h-10 items-center rounded-lg bg-[#244393] px-3 text-sm font-semibold text-white hover:bg-[#1c3474] dark:bg-blue-600 dark:hover:bg-blue-500">
               Редагувати
@@ -324,7 +327,7 @@ function ListingCard({ listing, disabled, pending, onStatusChange, onDelete }: {
           )}
           <button
             type="button"
-            disabled={disabled}
+            disabled={disabled || !!listing.hiddenReason}
             onClick={onStatusChange}
             className="min-h-10 cursor-pointer rounded-lg border border-slate-200 px-3 text-sm font-semibold text-[#244393] hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244393] disabled:cursor-wait disabled:opacity-50 dark:border-slate-700 dark:text-blue-400 dark:hover:bg-slate-800 dark:focus-visible:outline-blue-400"
           >
@@ -601,6 +604,7 @@ function LoginRequired() {
 function toListing(product: ProfileProduct): StudentListing {
   return {
     id: product.id, title: product.title, price: product.price,
+    hiddenReason: product.hiddenReason,
     status: product.status === 'ACTIVE' ? 'active' : 'sold',
     imageUrl: product.images[0], location: product.location, createdAt: product.createdAt,
   }

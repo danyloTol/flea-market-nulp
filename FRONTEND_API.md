@@ -96,6 +96,12 @@ async function uploadPhotos(files, token) {
 
 За замовчуванням обидва контакти видимі. У деталях оголошення приховані контакти мають значення `null`. У каталозі й обраному поля контактів відсутні.
 
+### Модерація оголошень
+
+- `POST /api/moderation/reports` — авторизований користувач передає `productId`, `reason` (SPAM, FRAUD, PROHIBITED, MISLEADING або OTHER) та за бажанням `details` до 500 символів. Для OTHER опис обов’язковий.
+- `GET /api/moderation/reports?view=pending&page=1` — модератор отримує до 15 записів і прапорець `hasMore`. Доступні режими `pending`, `hidden`, `history`.
+- `PATCH /api/moderation/reports/:id` — модератор передає `action` (DISMISS, HIDE або RESTORE). Для HIDE потрібна причина `reason` до 500 символів. Власник бачить її в полі `hiddenReason` власного оголошення.
+
 ### Публічний профіль і каталог
 
 `GET /api/users/:id?page=1` повертає `profile`, `data` та `pagination`. На сторінці до 12 активних оголошень. Для заблокованого або відсутнього продавця відповідь 404.

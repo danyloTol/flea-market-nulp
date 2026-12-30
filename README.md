@@ -15,6 +15,14 @@ FleaMarket NULP is a student marketplace for Lviv Polytechnic National Universit
 
 Sold items remain in the seller’s profile and disappear from the active catalog.
 
+## Content moderation
+
+Apply migrations with `npx prisma migrate deploy` from `server` before starting the updated API. The migration includes a partial unique index that allows one pending report per reporter and listing.
+
+Signed-in users can report another seller's active listing. Moderators can dismiss a report, hide a listing with a reason or restore it. They cannot resolve their own reports or moderate their own listings. Hiding closes pending reports for that listing and preserves its sale status. The owner can see the reason and delete the listing. Public views and favorites exclude hidden listings.
+
+The moderation history records listing decisions, bans, unbans and account deletions. Banning an account requires a reason.
+
 ## Catalog and listing details
 
 Run `npx prisma migrate deploy` from `server/` against the portfolio database before starting the new API. Migration `20261229190000_add_product_condition` leaves existing listings unclassified. Owners can choose new, used or unspecified when creating or editing a listing.

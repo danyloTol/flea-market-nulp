@@ -26,6 +26,44 @@ const parameters = [{
 }];
 
 export const moderationPaths = {
+  '/moderation/reports': {
+    post: {
+      ...moderator, operationId: 'reportProduct', summary: 'Report another user’s active listing',
+      requestBody: { required: true, content: { 'application/json': { schema: {
+        type: 'object', required: ['productId', 'reason'], properties: {
+          productId: { type: 'string' },
+          reason: { type: 'string', enum: ['SPAM', 'FRAUD', 'PROHIBITED', 'MISLEADING', 'OTHER'] },
+          details: { type: 'string', maxLength: 500, description: 'Required for OTHER.' },
+        },
+      } } } },
+      responses: { ...targetErrors, 201: jsonResponse('Report submitted.', schemaRef('Message')),
+        409: jsonResponse('Duplicate or concurrent update.', schemaRef('Message')) },
+    },
+    get: {
+      ...moderator, operationId: 'listReports', summary: 'MODERATOR queue and audit history',
+      parameters: [
+        { in: 'query', name: 'view', schema: { type: 'string', enum: ['pending', 'hidden', 'history'], default: 'pending' } },
+        { in: 'query', name: 'page', schema: { type: 'integer', minimum: 1, default: 1 } },
+      ],
+      responses: { ...errors, 400: responseRef('BadRequest'), 200: jsonResponse('Reports or audit events.', {
+        type: 'object', properties: { data: { type: 'array', maxItems: 15, items: { type: 'object' } }, hasMore: { type: 'boolean' } },
+      }) },
+    },
+  },
+  '/moderation/reports/{id}': {
+    patch: {
+      ...moderator, operationId: 'resolveReport', summary: 'MODERATOR decision or restoration',
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+      requestBody: { required: true, content: { 'application/json': { schema: {
+        type: 'object', required: ['action'], properties: {
+          action: { type: 'string', enum: ['HIDE', 'DISMISS', 'RESTORE'] },
+          reason: { type: 'string', maxLength: 500, description: 'Required for HIDE. Visible to the seller.' },
+        },
+      } } } },
+      responses: { ...targetErrors, 204: { description: 'Decision recorded.' },
+        409: jsonResponse('Report already handled or changed.', schemaRef('Message')) },
+    },
+  },
   '/moderation/users': {
     get: {
       ...moderator,

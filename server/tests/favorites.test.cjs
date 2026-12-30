@@ -12,10 +12,10 @@ const router = require('../dist/routes/favoriteRoutes').default
 
 async function fixture(t) {
   const saved = []
-  const product = { id: 'book', status: 'ACTIVE' }
+  const product = { id: 'book', status: 'ACTIVE', hiddenReason: null }
   const seller = { bannedAt: null }
   const visible = where => saved.filter(row => row.userId === where.userId &&
-    seller.bannedAt === where.product.user.bannedAt)
+    product.hiddenReason === where.product.hiddenReason && seller.bannedAt === where.product.user.bannedAt)
   prisma.session = {
     findFirst: async ({ where }) => where.userId === 'revoked' ? null : {
       user: { id: where.userId, bannedAt: where.userId === 'blocked' ? new Date() : null },
@@ -23,7 +23,7 @@ async function fixture(t) {
   }
   prisma.product = {
     findFirst: async ({ where }) => product.id === where.id && product.status === where.status &&
-      seller.bannedAt === where.user.bannedAt ? product : null,
+      product.hiddenReason === where.hiddenReason && seller.bannedAt === where.user.bannedAt ? product : null,
   }
   prisma.favorite = {
     createMany: async ({ data, skipDuplicates }) => {

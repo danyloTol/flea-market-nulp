@@ -31,6 +31,7 @@ const pending = new Map()
 let sequence = 0
 let mode = 'normal'
 let browserRole = 'USER'
+let reportView = ''
 const exceptions = []
 const requests = []
 const categories = [
@@ -110,6 +111,20 @@ async function respond(event) {
   if (url.pathname.endsWith('/auth/refresh')) {
     assert.equal(event.request.method, 'POST')
     return authenticated ? fulfill({ token: 'browser-test-token-' + account }) : fulfill({}, 401)
+  }
+  if (url.pathname.startsWith('/api/moderation/reports')) {
+    if (event.request.method === 'POST') {
+      assert.equal(JSON.parse(event.request.postData).reason, 'SPAM')
+      reportView = 'pending'
+      return fulfill({}, 201)
+    }
+    if (event.request.method === 'PATCH') {
+      reportView = JSON.parse(event.request.postData).action === 'HIDE' ? 'hidden' : ''
+      return fulfill(null, 204)
+    }
+    return fulfill({ data: query.get('view') === reportView ? [{
+      id: 'case', product: products[0], reason: 'SPAM', createdAt: products[0].createdAt,
+    }] : [], hasMore: false })
   }
   if (url.pathname.startsWith('/api/favorites')) {
     assert.equal(event.request.headers.Authorization ?? event.request.headers.authorization, 'Bearer browser-test-token-' + account)
@@ -567,6 +582,36 @@ try {
       }
     }
   })
+  await test('buyer submits a report and a moderator hides and restores the listing', async () => {
+    authenticated = true
+    account = 'buyer'
+    await navigate('/product/listing-1')
+    await waitFor('document.querySelector("#seller-heading")')
+    await click('Поскаржитися')
+    await evaluate(`(() => {
+      const reason = document.querySelector('select[aria-label="Причина скарги"]')
+      reason.value = 'SPAM'
+      reason.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await click('Надіслати скаргу')
+    await waitFor('document.body.innerText.includes("Скаргу передано на розгляд")')
+    account = 'moderator'
+    browserRole = 'MODERATOR'
+    await navigate('/moderation')
+    await waitFor('document.querySelector("input[name=reason]")')
+    await input('input[name=reason]', 'Spam')
+    await click('Приховати оголошення')
+    await waitFor('document.body.innerText.includes("Оголошення приховано")')
+    await click('Приховані')
+    await waitFor('document.body.innerText.includes("Відновити оголошення")')
+    await click('Відновити оголошення')
+    await waitFor('document.body.innerText.includes("Оголошення відновлено")')
+    assert.equal(reportView, '')
+    authenticated = false
+    account = 'student-id'
+    browserRole = 'USER'
+  })
+
   await test('authenticated profile, create form and moderator panel remain available', async () => {
     authenticated = true
     await navigate('/profile')

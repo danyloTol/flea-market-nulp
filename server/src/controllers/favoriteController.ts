@@ -16,7 +16,7 @@ export async function getFavorites(req: AuthRequest, res: Response) {
   const requestedLimit = Number(req.query.limit);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const limit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 50) : 12;
-  const where = { userId: req.userId, product: { user: { bannedAt: null } } };
+  const where = { userId: req.userId, product: { hiddenReason: null, user: { bannedAt: null } } };
 
   try {
     const [rows, total] = await Promise.all([
@@ -63,7 +63,7 @@ export async function addFavorite(req: AuthRequest, res: Response) {
   if (!key) return;
   try {
     const product = await prisma.product.findFirst({
-      where: { id: key.productId, status: 'ACTIVE', user: { bannedAt: null } },
+      where: { id: key.productId, status: 'ACTIVE', hiddenReason: null, user: { bannedAt: null } },
       select: { id: true },
     });
     if (!product) {

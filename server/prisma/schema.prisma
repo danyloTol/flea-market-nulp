@@ -36,6 +36,8 @@ model User {
   createdAt    DateTime  @default(now())
   role  Role   @default(USER)
   bannedAt     DateTime?
+  banReason    String?
+  reports      Report[]
 
   products     Product[]
   sessions     Session[]
@@ -78,6 +80,8 @@ model Product {
   location    String
   status      ProductStatus @default(ACTIVE)
   condition   ProductCondition?
+  hiddenReason String?
+  reports Report[]
   createdAt   DateTime      @default(now())
 
   userId      String
@@ -89,6 +93,42 @@ model Product {
   favorites   Favorite[]
 
   @@map("products")
+}
+
+enum ReportStatus {
+  PENDING
+  DISMISSED
+  HIDDEN
+  RESTORED
+}
+
+model Report {
+  id String @id @default(uuid())
+  productId String
+  reporterId String?
+  reason String
+  details String?
+  status ReportStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  reporter User? @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([productId])
+  @@map("reports")
+}
+
+model ModerationAction {
+  id String @id @default(uuid())
+  moderatorId String
+  action String
+  targetId String
+  reportId String?
+  reason String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("moderation_actions")
 }
 
 model Favorite {
