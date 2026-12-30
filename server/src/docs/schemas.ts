@@ -132,7 +132,7 @@ export const schemas = {
   }),
   UploadedImage: object({
     url: { type: 'string', format: 'uri', example: 'https://example.org/adapter.jpg' },
-    publicId: { type: 'string', example: 'flea-market-portfolio/adapter' },
+    publicId: { type: 'string', example: 'fmn_40c0bc65-f80d-4a50-b678-b9207e06db35' },
   }),
 };
 

@@ -15,6 +15,16 @@ FleaMarket NULP is a student marketplace for Lviv Polytechnic National Universit
 
 Sold items remain in the seller’s profile and disappear from the active catalog.
 
+## Cloudinary cleanup
+
+Run `npx prisma migrate deploy` in `server` before starting this version. Use a dedicated database and Cloudinary folder per environment. Do not copy production media records into another environment with matching Cloudinary credentials and folder.
+
+Each new upload reserves a random public ID in PostgreSQL before contacting Cloudinary. A listing accepts new URLs only from the seller's own unused listing uploads for 24 hours. Existing photos can be kept or reordered. Saving the listing and linking its photos happen in one transaction.
+
+Replacing an avatar, removing a photo or deleting a listing or account detaches the corresponding records. Hiding a listing or marking it sold keeps the photos. Files uploaded before this migration are outside automatic cleanup.
+
+The API checks up to 20 detached assets at startup, after successful PUT, PATCH or DELETE requests and every 30 minutes while running. Abandoned uploads become eligible after 24 hours. A failed deletion becomes eligible for retry after 10 minutes. Cleanup only processes records matching the configured cloud and folder. It never scans Cloudinary for files.
+
 ## Content moderation
 
 Apply migrations with `npx prisma migrate deploy` from `server` before starting the updated API. The migration includes a partial unique index that allows one pending report per reporter and listing.
@@ -37,13 +47,13 @@ Open a seller from a listing or visit `/users/:id`. The public API (`GET /api/us
 
 Apply the `20261228150000_add_profile_settings` migration before starting the updated API. Open the settings tab in your profile to edit your name, institute, Telegram, contact visibility, avatar and password. Email and Telegram are public on listing details by default. Catalog and favorites summaries omit both contacts.
 
-Changing the password revokes all sessions, including the current one. Account deletion requires the current password and permanently removes the account, its listings, saved items and sessions. Avatar cleanup is best effort. Listing images remain in Cloudinary.
+Changing the password revokes all sessions, including the current one. Account deletion requires the current password and permanently removes the account, its listings, saved items and sessions.
 
 ## Editing listings
 
 Owners can open `/product/:id/edit` from their profile. The editor sends only changed fields to `PATCH /api/products/:id` and skips the request if nothing changed. Status changes use a separate endpoint.
 
-Keep, remove or reorder up to three photos. The first photo is the cover. Only new files are uploaded. If saving fails, retry in the same form to reuse completed uploads. Removing a photo from the listing does not delete the file from Cloudinary.
+Keep, remove or reorder up to three photos. The first photo is the cover. Only new files are uploaded. If saving fails, retry in the same form to reuse completed uploads.
 
 ## Favorites (portfolio branch)
 

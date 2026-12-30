@@ -102,7 +102,7 @@ export const productPaths = {
     post: {
       tags: ['Products'], operationId: 'createProduct', security,
       summary: 'Create an active listing',
-      description: 'Use a category ID from GET /categories and photo URLs from POST /upload. Text length checks apply after trimming.',
+      description: 'Use a category ID from GET /categories and your unused photo URLs from POST /upload (valid for 24 hours). Text length checks apply after trimming.',
       requestBody: {
         required: true,
         content: { 'application/json': { schema: schemaRef('CreateProductRequest') } },
@@ -129,7 +129,7 @@ export const productPaths = {
     patch: {
       tags: ['Products'], operationId: 'editProduct', security, parameters: productId,
       summary: 'Edit a listing I own',
-      description: 'Send only changed fields. Images replace the entire ordered photo list. Send [] to clear it. Ownership and status cannot be changed here.',
+      description: 'Send only changed fields. Images replace the entire ordered photo list. Keep existing URLs or use your own fresh uploads. Send [] to clear photos. Ownership and status cannot be changed here.',
       requestBody: {
         required: true,
         content: { 'application/json': { schema: schemaRef('EditProductRequest') } },
@@ -190,6 +190,7 @@ export const productPaths = {
       },
       responses: {
         200: jsonResponse('Use the returned URL in the listing images array.', schemaRef('UploadedImage')),
+        502: jsonResponse('Upload failed.', schemaRef('Message')),
         400: jsonResponse('Missing image.', schemaRef('Message')),
         413: jsonResponse('Image is 5 MiB or larger.', schemaRef('Message')),
         415: jsonResponse('Unsupported image type or mismatched file signature.', schemaRef('Message')),
