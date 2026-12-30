@@ -64,6 +64,7 @@ export async function changePassword(req: AuthRequest, res: Response): Promise<v
       where: { id: req.userId, bannedAt: null, passwordHash: user.passwordHash },
       data: {
         passwordHash: await bcrypt.hash(newPassword, 10),
+        resetHash: null, resetExpiresAt: null,
         sessions: { updateMany: { where: { revokedAt: null }, data: { revokedAt: new Date() } } },
       },
       select: { id: true },

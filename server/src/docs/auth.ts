@@ -43,6 +43,36 @@ const avatarResponses = {
 };
 
 export const authPaths = {
+  '/auth/forgot-password': {
+    post: {
+      tags: ['Auth'], operationId: 'forgotPassword', summary: 'Request a password reset email',
+      requestBody: { required: true, content: { 'application/json': { schema: {
+        type: 'object', required: ['email'], properties: { email: { type: 'string', format: 'email' } },
+      } } } },
+      responses: {
+        202: jsonResponse('Generic acceptance, including unknown or throttled addresses.', schemaRef('Message')),
+        400: jsonResponse('Invalid email.', schemaRef('Message')),
+        503: jsonResponse('Email not configured.', schemaRef('Message')),
+      },
+    },
+  },
+  '/auth/reset-password': {
+    post: {
+      tags: ['Auth'], operationId: 'resetPassword', summary: 'Consume a single-use token and revoke sessions',
+      requestBody: { required: true, content: { 'application/json': { schema: {
+        type: 'object', required: ['token', 'newPassword'], properties: {
+          token: { type: 'string', pattern: '^[0-9a-f]{64}$', writeOnly: true },
+          newPassword: { type: 'string', format: 'password', minLength: 8, writeOnly: true },
+        },
+      } } } },
+      responses: {
+        204: { description: 'Password changed. Sign in again.' },
+        400: jsonResponse('Invalid or expired token, weak or unchanged password.', schemaRef('Message')),
+        429: jsonResponse('Too many attempts.', schemaRef('Message')),
+        503: jsonResponse('Service unavailable.', schemaRef('Message')),
+      },
+    },
+  },
   '/users/{id}': {
     get: {
       tags: ['Sellers'], operationId: 'getSeller', summary: 'Public seller and active listings, newest first',
