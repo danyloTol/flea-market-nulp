@@ -7,6 +7,7 @@ import HomePage from './pages/HomePage'
 import CatalogPage from './pages/CatalogPage'
 import FavoritesPage from './pages/FavoritesPage'
 import AuthPage from './pages/AuthPage'
+import RecoveryPage from './pages/RecoveryPage'
 import CreateListingPage from './pages/CreateListingPage'
 import EditListingPage from './pages/EditListingPage'
 import ProductDetailPage from './pages/ProductDetailPage'
@@ -29,6 +30,8 @@ function App() {
                 <Route path="/product/:id" element={<ProductDetailPage />} />
                 <Route path="/product/:id/edit" element={<EditListingPage />} />
                 <Route path="/login" element={<AuthPage />} />
+                <Route path="/forgot-password" element={<RecoveryPage key="request" />} />
+                <Route path="/reset-password" element={<RecoveryPage key="reset" reset />} />
                 <Route path="/create" element={<CreateListingPage />} />
                 <Route path="/users/:id" element={<SellerPage />} />
                 <Route path="/profile" element={<ProfilePage />} />

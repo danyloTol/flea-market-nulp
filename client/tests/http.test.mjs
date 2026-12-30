@@ -4,6 +4,23 @@ import { apiFetch, readJson, ApiError } from '../src/api/http.ts'
 import { getCategories, uploadProductImage } from '../src/api/products.ts'
 import { setUserBan } from '../src/api/moderation.ts'
 import { loadApi } from './load-api.mjs'
+import { recover } from '../src/api/recovery.ts'
+
+test('recovery sends credentials in POST bodies and accepts only the expected status', async t => {
+  const email = { email: 'alice@example.org' }
+  const reset = { token: 'a'.repeat(64), newPassword: 'replacement' }
+  const calls = []
+  const statuses = [202, 204, 200, 400]
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push([url, options.method, JSON.parse(options.body)])
+    return new Response(null, { status: statuses.shift() })
+  })
+  await recover(email)
+  await recover(reset)
+  assert.deepEqual(calls, [['/api/auth/forgot-password', 'POST', email], ['/api/auth/reset-password', 'POST', reset]])
+  await assert.rejects(recover(email), ApiError)
+  await assert.rejects(recover(reset), { status: 400 })
+})
 
 test('API calls require relative endpoint paths', t => {
   const fetch = t.mock.method(globalThis, 'fetch')

@@ -26,6 +26,8 @@ model User {
   id           String    @id @default(uuid())
   email        String    @unique
   passwordHash String
+  resetHash    String? @unique
+  resetExpiresAt DateTime?
   name         String
   telegram     String?
   institute    String?

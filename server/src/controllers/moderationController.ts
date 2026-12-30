@@ -70,7 +70,8 @@ export const setUserBan = async (req: AuthRequest, res: Response): Promise<void>
 
     const [updatedUser] = await prisma.$transaction([prisma.user.update({
       where: { id, role: Role.USER },
-      data: { bannedAt: banned ? new Date() : null, banReason: banned ? reason : null },
+      data: { bannedAt: banned ? new Date() : null, banReason: banned ? reason : null,
+        ...(banned ? { resetHash: null, resetExpiresAt: null } : {}) },
       select: {
         id: true,
         name: true,
