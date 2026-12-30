@@ -319,6 +319,11 @@ export default function AuthPage() {
               {errors.password && (
                 <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.password}</p>
               )}
+              {mode === 'login' && (
+                <Link to="/forgot-password" className="mt-2 block text-right text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">
+                  Забули пароль?
+                </Link>
+              )}
             </div>
 
             {mode === 'register' && (
