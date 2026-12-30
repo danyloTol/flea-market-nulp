@@ -1,3 +1,4 @@
+import { requestCleanup } from './services/media';
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -18,6 +19,14 @@ const PORT = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 
+app.use('/api', (req, res, next) => {
+  if (['DELETE', 'PATCH', 'PUT'].includes(req.method)) {
+    res.once('finish', () => {
+      if (res.statusCode < 300) void requestCleanup();
+    });
+  }
+  next();
+});
 app.use('/api', docsRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/favorites', favoriteRoutes);
@@ -37,5 +46,7 @@ app.listen(PORT, (error?: Error) => {
     process.exitCode = 1;
     return;
   }
+  void requestCleanup();
+  setInterval(requestCleanup, 30 * 60000).unref();
   console.log(`🚀 Server started on http://localhost:${PORT}`);
 });

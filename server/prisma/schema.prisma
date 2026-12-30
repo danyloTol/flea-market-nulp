@@ -31,6 +31,7 @@ model User {
   institute    String?
   avatarUrl    String?
   avatarPublicId String?
+  avatarAsset    MediaAsset?
   showEmail    Boolean   @default(true)
   showTelegram Boolean   @default(true)
   createdAt    DateTime  @default(now())
@@ -77,6 +78,7 @@ model Product {
   description String
   price       Float         @default(0)
   images      String[]
+  assets      MediaAsset[]
   location    String
   status      ProductStatus @default(ACTIVE)
   condition   ProductCondition?
@@ -100,6 +102,25 @@ enum ReportStatus {
   DISMISSED
   HIDDEN
   RESTORED
+}
+
+model MediaAsset {
+  publicId String @id
+  cloud    String
+  folder   String
+  ownerId  String
+  url      String? @unique
+  avatar   Boolean
+  consumed Boolean @default(false)
+  dueAt    DateTime
+  productId String?
+  avatarOfId String? @unique
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  avatarOf User? @relation(fields: [avatarOfId], references: [id], onDelete: SetNull)
+
+  @@index([productId])
+  @@index([cloud, folder, dueAt])
+  @@map("media_assets")
 }
 
 model Report {

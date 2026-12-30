@@ -4,7 +4,6 @@ import { passwordHint, validNewPassword } from '../services/passwordPolicy';
 import type { AuthRequest } from '../middleware/authMiddleware';
 import prisma from '../prisma';
 import { refreshCookieOptions } from './authController';
-import { removeAsset } from './avatarController';
 
 export async function deleteAccount(req: AuthRequest, res: Response): Promise<void> {
   if (!req.userId) {
@@ -24,11 +23,10 @@ export async function deleteAccount(req: AuthRequest, res: Response): Promise<vo
       res.status(403).json({ message: 'Неправильний поточний пароль' });
       return;
     }
-    const deleted = await prisma.user.delete({
+    await prisma.user.delete({
       where: { id: req.userId, bannedAt: null, passwordHash: user.passwordHash },
-      select: { avatarPublicId: true },
+      select: { id: true },
     });
-    if (deleted.avatarPublicId) await removeAsset(deleted.avatarPublicId);
     res.clearCookie('refreshToken', refreshCookieOptions);
     res.status(204).end();
   } catch {
