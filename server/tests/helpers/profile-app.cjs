@@ -10,7 +10,7 @@ function loadSource(relativePath, injections, exports) {
   const source = readFileSync(path.join(__dirname, '../..', relativePath), 'utf8')
   const code = stripTypeScriptTypes(source)
     .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '')
-    .replace(/^export const /gm, 'const ')
+    .replace(/^export (?=const |class |(?:async )?function )/gm, '')
     .replace(/^export default \w+;?$/gm, '')
   return new Function(...Object.keys(injections), `${code}\nreturn { ${exports.join(', ')} };`)(...Object.values(injections))
 }
@@ -42,6 +42,8 @@ async function createProfileApp(count = 4) {
       && (!where.status || (typeof where.status === 'string' ? product.status === where.status : where.status.in.includes(product.status)))
   }
   const prisma = {
+    $transaction: fn => fn(prisma),
+    mediaAsset: { updateMany: ({ where }) => ({ count: where.url?.in?.length ?? 0 }) },
     session: { findFirst: async ({ where }) => {
       const user = users.find(u => u.id === where.userId && where.id === 'session-' + u.id)
       return user ? { user } : null
@@ -80,7 +82,8 @@ async function createProfileApp(count = 4) {
       },
     },
   }
-  const handlers = loadSource('src/controllers/productController.ts', { prisma, ProductStatus: { ACTIVE: 'ACTIVE', SOLD: 'SOLD' } },
+  const media = loadSource('src/services/media.ts', {}, ['bindPhotos', 'InvalidUpload'])
+  const handlers = loadSource('src/controllers/productController.ts', { ...media, prisma, ProductStatus: { ACTIVE: 'ACTIVE', SOLD: 'SOLD' } },
     ['getProducts', 'getMyProducts', 'getProductById', 'createProduct', 'editProduct', 'updateProductStatus', 'deleteProduct'])
   const { getMe } = loadSource('src/controllers/authController.ts', { prisma, jwt, bcrypt: {} }, ['getMe'])
   const jwtSecret = 'profile-test-only-secret'

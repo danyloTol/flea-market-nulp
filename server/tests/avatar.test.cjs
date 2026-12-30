@@ -6,7 +6,17 @@ const jwt = require('jsonwebtoken')
 const secret = 'avatar-test-secret'
 const token = jwt.sign({ userId: 'alice', sessionId: 's' }, secret, { expiresIn: '15m' })
 let user, server, url, events, failure
+process.env.CLOUDINARY_CLOUD_NAME = 'test'
 const db = {
+  $transaction: fn => fn(db),
+  mediaAsset: {
+    create() {},
+    update({data}) { if (data.avatarOfId) events.push('attach') },
+    updateMany({where}) {
+      assert.equal(where.avatarOfId, 'alice')
+      events.push('detach')
+    },
+  },
   session: { findFirst: () => ({ user }) },
   user: {
     findUnique: () => ({ avatarPublicId: user.avatarPublicId }),
@@ -28,7 +38,7 @@ const uploader = {
       end() {
         if (failure === 'upload') return callback(new Error())
         if (failure === 'race') user.avatarPublicId = 'newer'
-        callback(null, { secure_url: 'https://example.org/new.jpg', public_id: 'new' })
+        callback(null, { secure_url: 'https://example.org/new.jpg', public_id: options.public_id })
       },
     }
   },
@@ -76,17 +86,17 @@ test('first upload, replacement and repeated removal only clean up detached phot
   user.avatarPublicId = null
   user.avatarUrl = null
   assert.equal((await put()).status, 200)
-  assert.deepEqual(events, ['upload', 'update'])
+  assert.deepEqual(events, ['upload', 'update', 'detach', 'attach'])
   user.avatarPublicId = 'old'
   events = []
   assert.deepEqual(await (await put()).json(), { avatarUrl: 'https://example.org/new.jpg' })
-  assert.deepEqual(events, ['upload', 'update', 'destroy:old'])
+  assert.deepEqual(events, ['upload', 'update', 'detach', 'attach'])
   for (let i = 0; i < 2; i++) {
     const res = await fetch(url, { method: 'DELETE', headers })
     assert.deepEqual(await res.json(), { avatarUrl: null })
   }
   assert.equal(user.avatarPublicId, null)
-  assert.deepEqual(events.slice(3), ['update', 'destroy:new', 'update'])
+  assert.deepEqual(events.slice(4), ['update', 'detach', 'update', 'detach'])
 })
 
 test('failed upload or uncertain write never deletes the current asset', async () => {
@@ -98,15 +108,14 @@ test('failed upload or uncertain write never deletes the current asset', async (
   assert.deepEqual(events, ['upload', 'upload', 'update'])
 })
 
-test('concurrent replacement discards only the losing upload', async () => {
+test('concurrent replacement leaves the losing upload unbound for expiry', async () => {
   failure = 'race'
   assert.equal((await put()).status, 409)
   assert.equal(user.avatarPublicId, 'newer')
-  assert.deepEqual(events, ['upload', 'update', 'destroy:new'])
+  assert.deepEqual(events, ['upload', 'update'])
 })
 
-test('cleanup failure does not undo a saved avatar', async () => {
-  failure = 'cleanup'
+test('avatar uploads use generated public IDs', async () => {
   assert.equal((await put()).status, 200)
-  assert.equal(user.avatarPublicId, 'new')
+  assert.match(user.avatarPublicId, /^fmn_[a-f0-9-]{36}$/)
 })

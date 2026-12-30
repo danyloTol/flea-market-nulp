@@ -1,3 +1,4 @@
+import { bindPhotos, InvalidUpload } from '../services/media';
 import { Request, Response } from 'express';
 import { Prisma, ProductStatus } from '@prisma/client';
 import prisma from '../prisma';
@@ -268,7 +269,7 @@ export const editProduct = async (req: AuthRequest, res: Response): Promise<void
     return;
   }
   try {
-    const existing = await prisma.product.findUnique({ where: { id, hiddenReason: null }, select: { userId: true } });
+    const existing = await prisma.product.findUnique({ where: { id, hiddenReason: null }, select: { userId: true, images: true } });
     if (!existing) {
       res.status(404).json({ message: 'Товар не знайдено' });
       return;
@@ -279,9 +280,20 @@ export const editProduct = async (req: AuthRequest, res: Response): Promise<void
     }
     const data = await listingFields(req.body, res, true);
     if (!data) return;
-    const product = await prisma.product.update({ where: { id, userId, hiddenReason: null }, data, include: listingRelations });
+    const product = await prisma.$transaction(async tx => {
+      const updated = await tx.product.update({
+        where: { id, userId, hiddenReason: null, ...(data.images ? { images: { equals: existing.images } } : {}) },
+        data, include: listingRelations,
+      });
+      if (data.images) await bindPhotos(tx, userId, id, existing.images, data.images);
+      return updated;
+    });
     res.json({ message: 'Оголошення оновлено', product });
   } catch (error) {
+    if (error instanceof InvalidUpload) {
+      res.status(400).json({ message: 'Фото недоступне. Видаліть його з форми та завантажте знову.' });
+      return;
+    }
     if (error && typeof error === 'object' && 'code' in error && error.code === 'P2025') {
       res.status(404).json({ message: 'Товар не знайдено' });
       return;
@@ -301,9 +313,13 @@ export const createProduct = async (req: AuthRequest, res: Response): Promise<vo
 
     const data = await listingFields(req.body, res, false);
     if (!data) return;
-    const newProduct = await prisma.product.create({
-      data: { ...data, status: ProductStatus.ACTIVE, userId },
-      include: listingRelations,
+    const newProduct = await prisma.$transaction(async tx => {
+      const created = await tx.product.create({
+        data: { ...data, status: ProductStatus.ACTIVE, userId },
+        include: listingRelations,
+      });
+      await bindPhotos(tx, userId, created.id, [], data.images);
+      return created;
     });
 
     res.status(201).json({
@@ -311,6 +327,10 @@ export const createProduct = async (req: AuthRequest, res: Response): Promise<vo
       product: newProduct,
     });
   } catch (error) {
+    if (error instanceof InvalidUpload) {
+      res.status(400).json({ message: 'Фото недоступне. Видаліть його з форми та завантажте знову.' });
+      return;
+    }
     console.error('Помилка створення товару:', error);
     res.status(500).json({ message: 'Помилка сервера при створенні оголошення' });
   }

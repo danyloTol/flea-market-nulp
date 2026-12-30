@@ -1,38 +1,15 @@
 import type { Response } from 'express';
 import type { AuthRequest } from '../middleware/authMiddleware';
-import cloudinary from '../config/cloudinary';
 import prisma from '../prisma';
-
-function uploadAvatar(buffer: Buffer) {
-  return new Promise<{ avatarUrl: string; avatarPublicId: string }>((resolve, reject) => {
-    const folder = process.env.CLOUDINARY_FOLDER?.trim() || 'flea-market-portfolio';
-    const stream = cloudinary.uploader.upload_stream({
-      asset_folder: folder + '/avatars',
-      transformation: [{ width: 512, height: 512, crop: 'fill', gravity: 'auto' }],
-    }, (error, result) => {
-      if (error || !result?.secure_url || !result.public_id) return reject(error);
-      resolve({ avatarUrl: result.secure_url, avatarPublicId: result.public_id });
-    });
-    stream.on('error', reject);
-    stream.end(buffer);
-  });
-}
-
-export async function removeAsset(id: string) {
-  try {
-    const { result } = await cloudinary.uploader.destroy(id, { invalidate: true });
-    if (result !== 'ok' && result !== 'not found') throw new Error('Unexpected destroy response');
-  } catch {
-    console.warn('Avatar cleanup failed for asset', id);
-  }
-}
+import { uploadMedia } from '../services/media';
 
 export async function changeAvatar(req: AuthRequest, res: Response): Promise<void> {
   if (!req.userId) {
     res.status(401).json({ message: 'Потрібно увійти в акаунт' });
     return;
   }
-  let next = null;
+  const ownerId = req.userId;
+  let next: { avatarUrl: string; avatarPublicId: string } | null = null;
   try {
     const where = { id: req.userId, bannedAt: null };
     const current = await prisma.user.findUnique({ where, select: { avatarPublicId: true } });
@@ -46,27 +23,35 @@ export async function changeAvatar(req: AuthRequest, res: Response): Promise<voi
         return;
       }
       try {
-        next = await uploadAvatar(req.file.buffer);
+        const media = await uploadMedia(ownerId, req.file.buffer, true);
+        next = { avatarUrl: media.url, avatarPublicId: media.publicId };
       } catch {
         res.status(502).json({ message: 'Не вдалося завантажити аватарку' });
         return;
       }
     }
     // A concurrent edit must not overwrite a newer avatar.
-    const { count } = await prisma.user.updateMany({
-      where: { ...where, avatarPublicId: current.avatarPublicId },
-      data: next ?? { avatarUrl: null, avatarPublicId: null },
+    const saved = await prisma.$transaction(async tx => {
+      const { count } = await tx.user.updateMany({
+        where: { ...where, avatarPublicId: current.avatarPublicId },
+        data: next ?? { avatarUrl: null, avatarPublicId: null },
+      });
+      if (!count) return false;
+      await tx.mediaAsset.updateMany({ where: { avatarOfId: ownerId }, data: { avatarOfId: null } });
+      if (next) {
+        await tx.mediaAsset.update({
+          where: { publicId: next.avatarPublicId, ownerId, avatar: true, consumed: false },
+          data: { avatarOfId: ownerId, consumed: true, dueAt: new Date(0) },
+        });
+      }
+      return true;
     });
-    if (!count) {
-      if (next) await removeAsset(next.avatarPublicId);
+    if (!saved) {
       res.status(409).json({ message: 'Профіль змінився. Оновіть сторінку й повторіть спробу' });
       return;
     }
-    if (current.avatarPublicId) await removeAsset(current.avatarPublicId);
     res.json({ avatarUrl: next?.avatarUrl ?? null });
   } catch {
-    // A connection failure can leave the commit outcome unknown.
-    if (next) console.warn('Verify avatar reference before cleanup', next.avatarPublicId);
     res.status(500).json({ message: 'Не вдалося зберегти зміни профілю' });
   }
 }
