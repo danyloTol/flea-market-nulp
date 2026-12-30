@@ -20,6 +20,7 @@ const seller = {
 };
 const account = { ...seller, email, role: ref('Role'), avatarUrl: { type: 'string', format: 'uri', nullable: true } };
 const moderation = {
+  banReason: { type: 'string', nullable: true },
   id, name, email, role: ref('Role'),
   bannedAt: { ...createdAt, nullable: true },
 };
@@ -72,9 +73,12 @@ export const schemas = {
   ModerationListResponse: object({
     users: { type: 'array', items: ref('ModerationListItem') },
   }),
-  SetUserBanRequest: object({
-    banned: { type: 'boolean', description: 'True to ban, false to restore access.' },
-  }),
+  SetUserBanRequest: {
+    type: 'object', required: ['banned'], properties: {
+      banned: { type: 'boolean' },
+      reason: { type: 'string', maxLength: 500, description: 'Required when banning.' },
+    },
+  },
   SetUserBanResponse: object({ message, user: ref('ModerationUser') }),
   ModerationListItem: object({
     ...moderation, createdAt,
@@ -101,6 +105,7 @@ export const schemas = {
     properties: listingFields,
   },
   Product: object({
+    hiddenReason: { type: 'string', nullable: true },
     condition,
     id, createdAt, userId: id, categoryId: id,
     title: { type: 'string', example: 'USB-C adapter' },

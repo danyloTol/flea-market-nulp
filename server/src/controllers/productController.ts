@@ -11,6 +11,7 @@ function isPhotoUrl(value: unknown): boolean {
 export const getProducts = async (req: Request, res: Response): Promise<void> => {
   return listProducts(req, res, {
     status: ProductStatus.ACTIVE,
+    hiddenReason: null,
     user: { bannedAt: null },
   });
 };
@@ -142,6 +143,7 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
     const product = await prisma.product.findFirst({
       where: {
         id,
+        hiddenReason: null,
         user: { bannedAt: null },
       },
       include: {
@@ -266,7 +268,7 @@ export const editProduct = async (req: AuthRequest, res: Response): Promise<void
     return;
   }
   try {
-    const existing = await prisma.product.findUnique({ where: { id }, select: { userId: true } });
+    const existing = await prisma.product.findUnique({ where: { id, hiddenReason: null }, select: { userId: true } });
     if (!existing) {
       res.status(404).json({ message: 'Товар не знайдено' });
       return;
@@ -277,7 +279,7 @@ export const editProduct = async (req: AuthRequest, res: Response): Promise<void
     }
     const data = await listingFields(req.body, res, true);
     if (!data) return;
-    const product = await prisma.product.update({ where: { id, userId }, data, include: listingRelations });
+    const product = await prisma.product.update({ where: { id, userId, hiddenReason: null }, data, include: listingRelations });
     res.json({ message: 'Оголошення оновлено', product });
   } catch (error) {
     if (error && typeof error === 'object' && 'code' in error && error.code === 'P2025') {
@@ -338,7 +340,7 @@ export const updateProductStatus = async (req: AuthRequest, res: Response): Prom
     }
 
     const product = await prisma.product.findUnique({
-      where: { id },
+      where: { id, hiddenReason: null },
     });
 
     if (!product) {
@@ -352,7 +354,7 @@ export const updateProductStatus = async (req: AuthRequest, res: Response): Prom
     }
 
     const updatedProduct = await prisma.product.update({
-      where: { id },
+      where: { id, hiddenReason: null },
       data: { status },
     });
 

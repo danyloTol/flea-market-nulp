@@ -9,6 +9,16 @@ async function fixture(t, count) {
 }
 const authorization = (app, userId) => ({ Authorization: `Bearer ${app.token(userId)}` })
 
+test('hidden listings are unavailable publicly but owners see the reason', async t => {
+  const app = await fixture(t)
+  app.state.products[1].hiddenReason = 'spam'
+  assert.equal((await fetch(app.url + '/api/products/product-2')).status, 404)
+  const catalog = await (await fetch(app.url + '/api/products')).json()
+  assert.ok(!catalog.data.some(item => item.id === 'product-2'))
+  const mine = await (await fetch(app.url + '/api/products/mine', { headers: authorization(app) })).json()
+  assert.equal(mine.data.find(item => item.id === 'product-2').hiddenReason, 'spam')
+})
+
 test('public listing details redact each private contact and omit visibility flags', async t => {
   const app = await fixture(t)
   for (const showEmail of [true, false]) for (const showTelegram of [true, false]) {

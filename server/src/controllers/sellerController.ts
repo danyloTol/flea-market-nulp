@@ -10,7 +10,7 @@ export async function getSeller(req: Request, res: Response) {
     return;
   }
   try {
-    const where = { status: 'ACTIVE' as const };
+    const where = { status: 'ACTIVE' as const, hiddenReason: null };
     const seller = await prisma.user.findUnique({
       where: { id, bannedAt: null },
       select: {

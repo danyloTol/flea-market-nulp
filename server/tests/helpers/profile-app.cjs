@@ -38,6 +38,7 @@ async function createProfileApp(count = 4) {
   }
   function matches(product, where) {
     return (!where.userId || product.userId === where.userId)
+      && (where.hiddenReason !== null || !product.hiddenReason)
       && (!where.status || (typeof where.status === 'string' ? product.status === where.status : where.status.in.includes(product.status)))
   }
   const prisma = {
@@ -53,6 +54,7 @@ async function createProfileApp(count = 4) {
     product: {
       findFirst: async ({ where, include }) => {
         const product = state.products.find(item => item.id === where.id)
+        if (where.hiddenReason === null && product?.hiddenReason) return null
         const seller = { ...users[0], avatarUrl: 'https://example.org/photo.jpg', avatarPublicId: 'private', ...state.privacy }
         const user = Object.fromEntries(Object.keys(include.user.select).map(key => [key, seller[key]]))
         return product && { ...product, user }
