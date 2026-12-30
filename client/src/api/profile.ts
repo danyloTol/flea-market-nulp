@@ -16,6 +16,7 @@ export interface CurrentProfile {
 export type ProductStatus = 'ACTIVE' | 'SOLD'
 
 export interface ProfileProduct {
+  hiddenReason?: string | null
   id: string
   userId: string
   title: string

@@ -54,7 +54,7 @@ export default function AuthPage() {
   // Allow only known internal destinations after sign-in.
   const next = searchParams.get('next') ?? '/';
   const allowedNext = ['/create', '/', '/catalog', '/favorites'].includes(next.split('?')[0])
-    || /^\/product\/[\w-]+\/edit$/.test(next);
+    || /^\/product\/[\w-]+(?:\/edit)?$/.test(next);
   const redirectAfterLogin = allowedNext ? next : '/';
 
   useEffect(() => {

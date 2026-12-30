@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type TouchEvent } from 'react'
 import { ChevronLeft, ChevronRight, Maximize2, Share2, X } from 'lucide-react'
+import { ReportButton } from '../components/Reports'
 import ListingGrid from '../components/product/ListingGrid'
 import { getProducts, createProductsQuery, type Product } from '../api/products'
 import { ArrowLeft, GraduationCap, ImageOff, LoaderCircle, Mail, MapPin, Send } from 'lucide-react'
@@ -265,6 +266,7 @@ export default function ProductDetailPage() {
               {product.price === 0 ? 'Безкоштовно' : priceFormatter.format(product.price)}
             </p>
             <ShareListing key={product.id} title={product.title} />
+            {product.status !== 'SOLD' && <ReportButton key={'report-' + product.id} product={product} />}
           </div>
 
           <dl className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">

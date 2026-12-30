@@ -1,3 +1,4 @@
+import { ReportQueue } from '../components/Reports'
 import { ApiError } from '../api/http'
 import { useEffect, useState } from 'react'
 import { AlertTriangle, Ban, CheckCircle2, LoaderCircle, ShieldAlert, Trash2 } from 'lucide-react'
@@ -71,10 +72,13 @@ function ModerationPanel({ token }: { token: string }) {
 
   async function handleToggleBan(target: ModerationUser) {
     const nextBanned = !target.bannedAt
+    const reason = nextBanned ? window.prompt('Причина блокування (до 500 символів)')?.trim() : undefined
+    if (nextBanned && !reason) return
     setBusyId(target.id)
     setError(null)
     try {
-      const updated = await setUserBan(token, target.id, nextBanned)
+      const updated = await setUserBan(token, target.id, nextBanned, reason)
+      setRevision(value => value + 1)
       setUsers((prev) =>
         prev.map((item) => (item.id === target.id ? { ...item, bannedAt: updated.bannedAt } : item)),
       )
@@ -92,6 +96,7 @@ function ModerationPanel({ token }: { token: string }) {
     setError(null)
     try {
       await deleteModerationUser(token, targetId)
+      setRevision(value => value + 1)
       setUsers((prev) => prev.filter((item) => item.id !== targetId))
       setConfirmDeleteUser(null)
     } catch (err) {
@@ -120,6 +125,8 @@ function ModerationPanel({ token }: { token: string }) {
         </button>
       </div>
 
+      <ReportQueue token={token} revision={revision} />
+      <h2 className="mb-4 text-xl font-bold dark:text-white">Користувачі</h2>
       {error && (
         <div className="mb-5 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/60 px-4 py-3 text-sm text-red-700 dark:text-red-300">
           {error}
@@ -153,7 +160,9 @@ function ModerationPanel({ token }: { token: string }) {
 
                   return (
                     <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/70">
-                      <td className="px-5 py-4 font-medium text-slate-900 dark:text-slate-100">{item.name}</td>
+                      <td className="px-5 py-4 font-medium text-slate-900 dark:text-slate-100">{item.name}
+                        {item.banReason && <p className="max-w-xs whitespace-normal break-words text-xs text-red-600 dark:text-red-300">{item.banReason}</p>}
+                      </td>
                       <td className="px-5 py-4 text-slate-600 dark:text-slate-300">{item.email}</td>
                       <td className="px-5 py-4">
                         <span
