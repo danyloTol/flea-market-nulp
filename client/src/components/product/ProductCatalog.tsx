@@ -38,6 +38,8 @@ export default function ProductCatalog({ title }: { title: string }) {
     priceTo: searchParams.get('maxPrice') || '',
     onlyFree: searchParams.get('onlyFree') === 'true',
   }
+  const reversed = !filters.onlyFree && !!filters.priceFrom && !!filters.priceTo &&
+    Number(filters.priceFrom) > Number(filters.priceTo)
   const requestedPage = Number(searchParams.get('page'))
   const sortBy = searchParams.get('sortBy') === 'price' ? 'price' : 'createdAt'
   const order = searchParams.get('order') === 'asc' ? 'asc' : 'desc'
@@ -63,6 +65,7 @@ export default function ProductCatalog({ title }: { title: string }) {
 
   useEffect(() => {
     const controller = new AbortController()
+    if (reversed) return
     getProducts(query, controller.signal).then(
       (response) => {
         if (controller.signal.aborted) return
@@ -82,7 +85,7 @@ export default function ProductCatalog({ title }: { title: string }) {
       },
     )
     return () => controller.abort()
-  }, [query, requestKey, page, setSearchParams])
+  }, [query, requestKey, page, setSearchParams, reversed])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -122,10 +125,17 @@ export default function ProductCatalog({ title }: { title: string }) {
     setSearchParams(next)
   }
 
+  const [slowKey, setSlowKey] = useState<string | null>(null)
+  useEffect(() => {
+    if (reversed || result?.key === requestKey) return
+    const timer = window.setTimeout(() => setSlowKey(requestKey), 6000)
+    return () => window.clearTimeout(timer)
+  }, [requestKey, result, reversed])
+
   const isCurrentResult = result?.key === requestKey
-  const errorMessage = isCurrentResult && result.status === 'error' ? result.message : optionsError
+  const errorMessage = isCurrentResult && result.status === 'error' ? result.message : null
   const hasError = Boolean(errorMessage)
-  const isLoading = !isCurrentResult || !options
+  const isLoading = !reversed && !isCurrentResult
   const response = isCurrentResult && result.status === 'success' ? result.response : null
   const products = response?.data ?? []
   const pagination = response?.pagination
@@ -146,7 +156,7 @@ export default function ProductCatalog({ title }: { title: string }) {
             <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-slate-100">
               {title}
             </h1>
-            {!isLoading && !hasError && pagination && (
+            {!reversed && !isLoading && !hasError && pagination && (
               <p className="mt-1 text-sm text-gray-500 dark:text-slate-400" role="status">
                 Знайдено оголошень: {pagination.total}
               </p>
@@ -177,7 +187,20 @@ export default function ProductCatalog({ title }: { title: string }) {
               {favorites.reload && <button type="button" className="underline" onClick={favorites.reload}>Повторити</button>}
             </p>
           )}
-          {hasError ? (
+          {optionsError && !hasError && (
+            <p role="status" className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+              Фільтри тимчасово недоступні.{' '}
+              <button type="button" className="underline" onClick={() => setRetry(value => value + 1)}>Повторити</button>
+            </p>
+          )}
+          {reversed ? (
+            <div role="alert" className="rounded-xl border border-amber-400 p-5">
+              Мінімальна ціна перевищує максимальну.{' '}
+              <button type="button" className="font-medium underline" onClick={() => changeFilters({
+                ...filters, priceFrom: filters.priceTo, priceTo: filters.priceFrom,
+              })}>Поміняти місцями</button>
+            </div>
+          ) : hasError ? (
             <div role="alert" className="rounded-2xl border border-gray-200 bg-white px-4 py-10 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-12">
               <p className="text-base font-medium text-gray-900 dark:text-slate-100">Не вдалося завантажити каталог</p>
               <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{errorMessage}</p>
@@ -192,7 +215,7 @@ export default function ProductCatalog({ title }: { title: string }) {
           ) : isLoading ? (
             <div role="status" className="flex items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-10 text-sm text-gray-500 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 sm:p-12">
               <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin motion-reduce:animate-none" />
-              Завантаження оголошень…
+              {slowKey === requestKey ? 'Сервер відповідає довше, ніж зазвичай. Після перерви запуск може тривати близько хвилини.' : 'Завантаження оголошень…'}
             </div>
           ) : products.length === 0 ? (
             <div role="status" className="rounded-2xl border border-gray-200 bg-white px-4 py-10 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-12">
@@ -211,7 +234,7 @@ export default function ProductCatalog({ title }: { title: string }) {
               ))}
             </div>
           )}
-          {!isLoading && !hasError && pagination && pagination.totalPages > 1 && (
+          {!reversed && !isLoading && !hasError && pagination && pagination.totalPages > 1 && (
             <Pagination page={pagination.page} totalPages={pagination.totalPages}
               changePage={changePage} label="Сторінки каталогу" />
           )}

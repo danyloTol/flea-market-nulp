@@ -194,6 +194,9 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               onChange={handleLocationChange}
               className="w-full appearance-none bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-xl pl-3 pr-9 py-2.5 focus:outline-none focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:focus:bg-slate-800"
             >
+              {currentFilters.location !== 'all' && !locations.some(loc => loc.id === currentFilters.location) && (
+                <option value={currentFilters.location}>{currentFilters.location}</option>
+              )}
               {locations.map((loc) => (
                 <option key={loc.id} value={loc.id}>
                   {loc.label}
