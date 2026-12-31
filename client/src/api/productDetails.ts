@@ -1,6 +1,7 @@
 import type { ProductCondition } from './products'
 import { apiFetch, invalidResponse, readJson } from './http.ts'
 export interface ProductDetails {
+  createdAt?: string
   status?: 'ACTIVE' | 'SOLD'
   condition?: ProductCondition
   id: string

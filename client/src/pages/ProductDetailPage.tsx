@@ -253,7 +253,7 @@ export default function ProductDetailPage() {
 
   return (
     <article className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
-      <Link to={back} className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-slate-600 hover:text-[#244393] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393] dark:text-slate-400 dark:hover:text-blue-400">
+      <Link to={back} state={{ restoreScroll: true }} className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-slate-600 hover:text-[#244393] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393] dark:text-slate-400 dark:hover:text-blue-400">
         <ArrowLeft aria-hidden="true" className="size-4" />
         {back.startsWith('/users/') ? 'До продавця' : back.startsWith('/favorites') ? 'До обраного' : back.startsWith('/catalog') ? 'До каталогу' : 'На головну'}
       </Link>
@@ -290,9 +290,9 @@ export default function ProductDetailPage() {
               </dt>
               <dd className="mt-1 break-words [overflow-wrap:anywhere] leading-6 text-slate-900 dark:text-slate-100">{product.location}</dd>
             </div>
-            <div><dt className="text-sm text-slate-500 dark:text-slate-400">Опубліковано</dt>
+            {product.createdAt && <div><dt className="text-sm text-slate-500 dark:text-slate-400">Опубліковано</dt>
               <dd className="mt-1">{new Date(product.createdAt).toLocaleDateString('uk-UA')}</dd>
-            </div>
+            </div>}
           </dl>
         </div>
 

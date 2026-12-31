@@ -188,7 +188,7 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
     }
 
     if (!location) {
-      nextErrors.location = 'Оберіть корпус або гуртожиток НУ «ЛП»';
+      nextErrors.location = 'Оберіть місце передачі';
     }
 
     if (!trimmedDescription) {
@@ -288,7 +288,7 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
 
       {Object.values(errors).some(Boolean) && (
         <div ref={validationSummaryRef} tabIndex={-1} role="alert"
-          className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-red-500 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
+          className="mb-6 scroll-mt-24 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-red-500 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
           <p className="font-semibold">Перевірте поля форми:</p>
           <ul className="mt-2 list-inside list-disc space-y-1 break-words [overflow-wrap:anywhere]">
             {Object.values(errors).filter(Boolean).map((error) => <li key={error}>{error}</li>)}
@@ -482,7 +482,7 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
                 className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-slate-300"
               >
                 <MapPin className="h-4 w-4 text-gray-400 dark:text-slate-500" />
-                Корпус або гуртожиток НУ «ЛП» <span className="text-red-500">*</span>
+                Місце передачі <span className="text-red-500">*</span>
               </label>
               <LocationPicker id="listing-location" options={places} value={location} onChange={value => {
                 setLocation(value);

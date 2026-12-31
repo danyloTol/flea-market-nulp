@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, Armchair, Bike, BookOpen, Dumbbell, Footprints, Guitar, House, Laptop, MapPin, Microwave, Package, Palette, Pencil, Search, Shirt, Smartphone, Users, type LucideIcon } from 'lucide-react'
 import { getCategories, getProducts, type Product, type ProductCategory } from '../api/products'
-import ListingGrid from '../components/product/ListingGrid'
+import { useFavorites } from '../hooks/useFavorites'
+import { ListingCollection } from '../components/product/ListingGrid'
 
 const icons: Record<string, LucideIcon> = {
   textbooks: BookOpen, stationery: Pencil, electronics: Smartphone, computers: Laptop,
@@ -10,7 +11,7 @@ const icons: Record<string, LucideIcon> = {
   shoes: Footprints, sport: Dumbbell, music: Guitar, hobbies: Palette, transport: Bike, other: Package,
 }
 
-function Shelf({ free = false }: { free?: boolean }) {
+function Shelf({ free = false, favorites }: { free?: boolean; favorites: ReturnType<typeof useFavorites> }) {
   const [items, setItems] = useState<Product[] | null>()
   useEffect(() => {
     const controller = new AbortController()
@@ -29,11 +30,12 @@ function Shelf({ free = false }: { free?: boolean }) {
     {items === undefined ? <div role="status" aria-label="Завантаження оголошень" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       {[1,2,3,4].map(i => <div key={i} className="aspect-square rounded-2xl bg-slate-200 motion-safe:animate-pulse dark:bg-slate-800" />)}
     </div> : items === null ? <p role="alert">Не вдалося завантажити оголошення. <Link to="/catalog" className="underline">Відкрити каталог</Link></p>
-      : items.length ? <ListingGrid products={items} /> : <Link to="/create">Додайте перше оголошення →</Link>}
+      : items.length ? <ListingCollection favorites={favorites} products={items} /> : <Link to="/create">Додайте перше оголошення →</Link>}
   </section>
 }
 
 export default function HomePage() {
+  const favorites = useFavorites()
   const navigate = useNavigate()
   const [categories, setCategories] = useState<ProductCategory[]>([])
   useEffect(() => {
@@ -70,6 +72,6 @@ export default function HomePage() {
         </Link>
       })}
     </nav>}
-    <Shelf/><Shelf free/>
+    <Shelf favorites={favorites}/><Shelf free favorites={favorites}/>
   </div>
 }

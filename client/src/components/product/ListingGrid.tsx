@@ -4,6 +4,10 @@ import ListingCard from './ListingCard'
 
 export default function ListingGrid({ products }: { products: Product[] }) {
   const favorites = useFavorites()
+  return <ListingCollection products={products} favorites={favorites}/>
+}
+
+export function ListingCollection({ products, favorites }: { products: Product[]; favorites: ReturnType<typeof useFavorites> }) {
   return <>
     {favorites.error && <p role="alert">{favorites.error} {favorites.reload &&
       <button className="underline" onClick={favorites.reload}>Повторити</button>}</p>}

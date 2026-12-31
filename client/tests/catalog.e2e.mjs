@@ -253,12 +253,12 @@ try {
   })
   await test('Navbar catalog navigation keeps home distinct and uses client routing', async () => {
     await navigate('/')
-    assert.equal(await evaluate('document.querySelector("h1").textContent.trim()'), 'Свіжі оголошення')
+    assert.equal(await evaluate('document.querySelector("h1").textContent.trim()'), 'Те, що треба.Від тих, хто поруч.')
     await evaluate(`window.routingMarker = true; document.querySelector('a[href="/catalog"]').click()`)
     await loaded()
     assert.equal(await evaluate('window.routingMarker'), true)
     assert.equal(await evaluate('document.querySelector("h1").textContent.trim()'), 'Каталог оголошень')
-    assert.equal(await evaluate('document.querySelectorAll("input[type=radio]").length'), 4)
+    assert.equal(await evaluate('document.querySelectorAll("aside input[type=radio]").length'), 4)
     assert(await evaluate('[...document.querySelector("#location-select").options].some(o => o.value === "Гуртожиток №11")'))
   })
   await test('pagination uses server totals, boundaries and browser history', async () => {
@@ -397,7 +397,7 @@ try {
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
     assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'))
     await evaluate('[...document.querySelectorAll("button")].find(b => b.textContent.includes("Фільтри товарів")).click()')
-    assert(await evaluate('document.querySelector("input[type=radio]").checkVisibility()'))
+    assert(await evaluate('document.querySelector("dialog[open] input[type=radio]").checkVisibility()'))
   })
   await test('login, profile, create, moderation and unknown routes keep anonymous access rules', async () => {
     for (const [path, heading] of [['/login', 'З поверненням!'], ['/profile', 'Особистий профіль'],

@@ -1,2 +1,11 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html { scroll-padding-top: 6rem; }
+  body:has(dialog[open]) { overflow: hidden; }
+  button:enabled, select:enabled { cursor: pointer; }
+  :focus-visible { outline: 2px solid #5087ec; outline-offset: 3px; }
+  input { accent-color: #244393; }
+  button:disabled { cursor: not-allowed; }
+}
