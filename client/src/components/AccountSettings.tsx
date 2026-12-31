@@ -1,3 +1,4 @@
+import { LoaderCircle, LogOut } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -160,17 +161,39 @@ function SignOut() {
   const { logout } = useAuth()
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
-  return <section className={card}>
-    <button disabled={busy} onClick={async () => {
-      setBusy(true)
-      try {
-        await logout()
-        window.location.replace('/')
-      } catch {
-        setFailed(true)
-        setBusy(false)
-      }
-    }} className="rounded-xl border border-slate-300 px-5 py-3 font-semibold dark:border-slate-600">Вийти</button>
-    {failed && <p role="alert">Не вдалося вийти. Перевірте з’єднання та повторіть спробу.</p>}
-  </section>
+
+  async function handleSignOut() {
+    setFailed(false)
+    setBusy(true)
+    try {
+      await logout()
+      window.location.replace('/')
+    } catch {
+      setFailed(true)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className={card} aria-labelledby="session-heading">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <h3 id="session-heading" className="text-lg font-semibold">Поточний сеанс</h3>
+          <p className={hint}>Після виходу ти повернешся на головну. Щоб керувати оголошеннями, увійди знову.</p>
+        </div>
+        <button
+          type="button"
+          disabled={busy}
+          aria-busy={busy}
+          onClick={handleSignOut}
+          className="group inline-flex min-h-11 shrink-0 items-center justify-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-5 py-3 font-semibold text-[#244393] transition duration-200 enabled:hover:border-[#244393] enabled:hover:bg-[#244393] enabled:hover:text-white enabled:hover:shadow-md focus-visible:ring-2 focus-visible:ring-blue-400 motion-safe:enabled:active:scale-95 disabled:opacity-70 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200 dark:enabled:hover:border-blue-600 dark:enabled:hover:bg-blue-600 dark:enabled:hover:text-white"
+        >
+          {busy ? <LoaderCircle aria-hidden="true" className="size-5 motion-safe:animate-spin" /> :
+            <LogOut aria-hidden="true" className="size-5 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />}
+          {busy ? 'Виходимо…' : 'Вийти з акаунта'}
+        </button>
+      </div>
+      {failed && <p role="alert" className="text-sm text-red-700 dark:text-red-300">Не вдалося вийти. Перевірте з’єднання та повторіть спробу.</p>}
+    </section>
+  )
 }
