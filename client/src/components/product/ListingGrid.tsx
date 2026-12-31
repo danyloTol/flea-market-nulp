@@ -7,7 +7,7 @@ export default function ListingGrid({ products }: { products: Product[] }) {
   return <>
     {favorites.error && <p role="alert">{favorites.error} {favorites.reload &&
       <button className="underline" onClick={favorites.reload}>Повторити</button>}</p>}
-    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div className="grid gap-3 min-[360px]:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
       {products.map(product => <ListingCard key={product.id} product={product}
         isFav={favorites.has(product.id)} disabled={favorites.disabled(product.id)}
         onToggle={() => void favorites.toggle(product.id)} />)}
