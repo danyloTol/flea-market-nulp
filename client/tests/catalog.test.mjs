@@ -113,3 +113,27 @@ test('editing rejects forbidden writes and unexpected product IDs', async t => {
   request.mock.mockImplementation(async () => Response.json({ product: { id: 'other' } }))
   await assert.rejects(edit(), { kind: 'invalid-response' })
 })
+
+test('seller pages encode IDs, preserve sort order and handle unavailable sellers', async t => {
+  const profile = { id: 'test/id', name: 'Alex', createdAt: '2026-12-01' }
+  const payload = { profile, data: [], pagination: { totalPages: 2 } }
+  const signal = new AbortController().signal
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.signal, signal)
+    if (url === '/api/users/missing?page=1&sort=newest') return new Response(null, { status: 404 })
+    assert.equal(url, '/api/users/test%2Fid?page=2&sort=asc')
+    return Response.json(payload)
+  })
+  assert.deepEqual(await api.getSeller(profile.id, 2, signal, 'asc'), payload)
+  assert.equal(await api.getSeller('missing', 1, signal), null)
+})
+
+test('invalid location and legacy entries cannot reach the picker', async t => {
+  const directory = { data: [category], locations: [], legacy: [] }
+  t.mock.method(globalThis, 'fetch', async () => Response.json(directory))
+  directory.locations = [{ name: 'Room', kind: 'unknown' }]
+  await assert.rejects(api.getDirectory())
+  directory.locations = []
+  directory.legacy = [null]
+  await assert.rejects(api.getDirectory())
+})

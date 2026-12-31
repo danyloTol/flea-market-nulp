@@ -26,6 +26,10 @@ const spec = await (await read('/api/openapi.json')).json()
 for (const path of ['/auth/reset-password', '/moderation/reports', '/favorites']) {
   assert.ok(spec.paths?.[path], 'Missing API route ' + path)
 }
+const directory = await (await read('/api/categories?catalog=1')).json()
+assert.ok(Array.isArray(directory.data) && directory.data.length >= 14, 'Check category seed')
+assert.ok(Array.isArray(directory.locations) && directory.locations.length >= 64, 'Check catalog directory migration')
+assert.ok(Array.isArray(directory.legacy), 'Expected legacy location list')
 const catalog = await (await read('/api/products?limit=1')).json()
 assert.ok(Array.isArray(catalog.data) && Number.isInteger(catalog.pagination?.totalPages))
-console.log('SPA routes, API health, guest refresh, OpenAPI and catalog passed for', base.origin)
+console.log('SPA routes, API health, guest refresh, OpenAPI, directory and catalog passed for', base.origin)

@@ -51,6 +51,10 @@ function fixture() {
 test('demo reruns preserve accounts, category names, sold items and existing listings', async () => {
   const { db, users, products, categories } = fixture()
   assert.equal((await seedDemo(db, 'first')).count, 10)
+  const sql = require('node:fs').readFileSync(require.resolve('../prisma/migrations/20261231160000_catalog_directory/migration.sql'), 'utf8')
+  const places = new Set([...sql.matchAll(/\('([^']+)','(?:campus|dorm|other)',\d+\)/g)].map(match => match[1]))
+  assert.equal(places.size, 64)
+  for (const product of products.slice(1)) assert.ok(places.has(product.location), product.location)
   assert.ok(products.slice(1).every(p => p.userId === users[1].id))
   assert.ok(products.some(p => p.categoryId === 'existing'))
   products[1].status = 'SOLD'

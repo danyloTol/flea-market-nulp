@@ -21,7 +21,7 @@ export default function SellerPage() {
 }
 
 function SellerResults({ id, page, retry, changePage, sort, changeSort }: {
-  sort: string; changeSort: (value: string) => void; id: string; page: number; retry: () => void; changePage: (n: number) => void
+  sort: 'asc' | 'desc' | 'newest'; changeSort: (value: string) => void; id: string; page: number; retry: () => void; changePage: (n: number) => void
 }) {
   const [result, setResult] = useState<SellerPageData | null | 'error'>()
   useEffect(() => {

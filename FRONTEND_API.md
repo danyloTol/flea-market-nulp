@@ -61,7 +61,7 @@ JWT діє 15 хвилин. Для захищених дій використо�
 | --- | --- | --- |
 | Вхід | `POST /api/auth/login` з `{"email":"student@example.org","password":"<password>"}` | 200 · `{"message":"Успішний вхід","token":"<jwt>","user":{"id":"u1","name":"Олена"}}` |
 | Фото | `POST /api/upload` з Bearer-токеном і FormData, поле `image` типу File, менше 5 МіБ | 200 · `{"url":"https://res.cloudinary.com/example/image/upload/book.jpg","publicId":"fleamarket-nulp/book"}` |
-| Створення | `POST /api/products` з Bearer-токеном та `{"title":"Підручник","description":"Лінійна алгебра","location":"ГУК","price":80,"categoryId":"c1","images":["https://res.cloudinary.com/example/image/upload/book.jpg"]}` | 201 · `{"message":"Оголошення успішно створено","product":{"id":"p1","categoryId":"c1","status":"ACTIVE"}}` |
+| Створення | `POST /api/products` з Bearer-токеном та `{"title":"Підручник","description":"Лінійна алгебра","location":"Головний навчальний корпус (ГУК)","price":80,"categoryId":"c1","images":["https://res.cloudinary.com/example/image/upload/book.jpg"]}` | 201 · `{"message":"Оголошення успішно створено","product":{"id":"p1","categoryId":"c1","status":"ACTIVE"}}` |
 | Каталог | `GET /api/products?page=1&limit=1` | 200 · `{"data":[{"id":"p1","title":"Підручник","category":{"id":"c1","slug":"textbooks"}}],"pagination":{"page":1,"limit":1,"total":1,"totalPages":1}}` |
 | Деталі | `GET /api/products/p1`, підстав фактичний `data[0].id` з каталогу | 200 · `{"id":"p1","title":"Підручник","price":80,"user":{"id":"u1","name":"Олена"}}`. Для відсутнього ID — 404. |
 | Власні оголошення | `GET /api/products/mine?page=1&limit=12` з Bearer-токеном | 200 · `{"data":[{"id":"p1","status":"ACTIVE"}],"pagination":{"page":1,"limit":12,"total":1,"totalPages":1}}`. Включає також продані товари власника. |
@@ -113,6 +113,12 @@ async function uploadPhotos(files, token) {
 - `PATCH /api/moderation/reports/:id` — модератор передає `action` (DISMISS, HIDE або RESTORE). Для HIDE потрібна причина `reason` до 500 символів. Власник бачить її в полі `hiddenReason` власного оголошення.
 
 ### Публічний профіль і каталог
+
+`GET /api/categories?catalog=1` повертає категорії в `data`, місця передачі в `locations` та попередні назви в `legacy`. Для створення вибирай `data[].id` і точне значення `locations[].name`. Стару локацію можна залишити під час редагування. Для нових оголошень використовуй чинний довідник.
+
+Фільтри каталогу приймають `condition=NEW` або `condition=USED`, точну назву `location` і `categoryId`. Для безкоштовних товарів передавай `maxPrice=0`. Пошук із параметра сторінки `q` передавай до API як `search`.
+
+Для оголошень продавця доступні `sort=newest` (типово), `sort=asc` і `sort=desc` за ціною.
 
 `GET /api/users/:id?page=1` повертає `profile`, `data` та `pagination`. На сторінці до 12 активних оголошень. Для заблокованого або відсутнього продавця відповідь 404.
 
