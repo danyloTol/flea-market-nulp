@@ -48,8 +48,8 @@ export interface SellerPageData extends ProductsResponse {
   profile: { id: string; name: string; avatarUrl: string | null; institute: string | null; createdAt: string }
 }
 
-export async function getSeller(id: string, page: number, signal: AbortSignal) {
-  const response = await apiFetch('/users/' + encodeURIComponent(id) + '?page=' + page, { signal })
+export async function getSeller(id: string, page: number, signal: AbortSignal, sort = 'newest') {
+  const response = await apiFetch('/users/' + encodeURIComponent(id) + '?page=' + page + '&sort=' + encodeURIComponent(sort), { signal })
   if (response.status === 404) return null
   const result = await readJson<SellerPageData>(response)
   if (result.profile?.id !== id || typeof result.profile.name !== 'string' ||
