@@ -1,3 +1,5 @@
+import { Heart } from 'lucide-react'
+import { useFavorites } from '../hooks/useFavorites'
 import { useEffect, useRef, useState, type TouchEvent } from 'react'
 import { ChevronLeft, ChevronRight, Maximize2, Share2, X } from 'lucide-react'
 import { ReportButton } from '../components/Reports'
@@ -71,11 +73,11 @@ function ProductGallery({ images }: { images: readonly ProductImage[] }) {
   }
 
   return (
-    <section aria-label="Фотографії товару" className="min-w-0">
-      <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <section aria-label="Фотографії товару" className="contents">
+      <div className="relative flex aspect-[4/3] lg:aspect-auto lg:min-h-96 lg:col-start-1 lg:row-start-1 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         {selectedImage ? (
           <button type="button" {...swipe} onClick={() => dialog.current?.showModal()} aria-label="Розгорнути фото"
-            className="relative size-full cursor-zoom-in touch-pan-y">
+            className="absolute inset-0 size-full cursor-zoom-in touch-pan-y">
             <ProductPhoto key={selectedImage.url} image={selectedImage} />
             <Maximize2 className="absolute top-3 right-3 size-9 rounded-full bg-black/60 p-2 text-white" />
           </button>
@@ -109,7 +111,7 @@ function ProductGallery({ images }: { images: readonly ProductImage[] }) {
         </>}
       </dialog>}
       {images.length > 1 && (
-        <div role="group" aria-label="Вибрати фотографію" className="mt-4 flex min-w-0 gap-3 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-x-visible">
+        <div role="group" aria-label="Вибрати фотографію" className="flex min-w-0 gap-3 overflow-x-auto pb-2 lg:col-span-2 lg:row-start-2">
           {images.map((image, index) => (
             <button
               key={`${image.url}-${index}`}
@@ -256,20 +258,23 @@ export default function ProductDetailPage() {
         {back.startsWith('/users/') ? 'До продавця' : back.startsWith('/favorites') ? 'До обраного' : back.startsWith('/catalog') ? 'До каталогу' : 'На головну'}
       </Link>
 
-      <div className="mt-3 grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-10">
+      <div className="mt-3 grid min-w-0 items-stretch gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-6">
         <ProductGallery key={product.id} images={images} />
 
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-6 rounded-2xl border border-slate-200 bg-white p-5 lg:col-start-2 lg:row-start-1 sm:p-7 dark:border-slate-800 dark:bg-slate-900">
           <div>
             <h1 className="min-w-0 break-words [overflow-wrap:anywhere] text-2xl leading-tight font-bold text-slate-900 dark:text-slate-100 sm:text-3xl">{product.title}</h1>
             <p className="mt-4 text-3xl font-bold text-[#244393] dark:text-blue-400 sm:text-4xl">
               {product.price === 0 ? 'Безкоштовно' : priceFormatter.format(product.price)}
             </p>
-            <ShareListing key={product.id} title={product.title} />
-            {product.status !== 'SOLD' && <ReportButton key={'report-' + product.id} product={product} />}
+            <div className="flex flex-wrap items-baseline gap-4">
+                <ShareListing key={product.id} title={product.title} />
+                {product.status !== 'SOLD' && <Favorite id={product.id} />}
+              </div>
+
           </div>
 
-          <dl className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+          <dl className="grid gap-4 border-t border-slate-200 pt-5 sm:grid-cols-2 dark:border-slate-700">
             <div>
               <dt className="text-sm text-slate-500 dark:text-slate-400">Категорія</dt>
               <dd className="mt-1 font-medium text-slate-900 dark:text-slate-100">{product.category.name}</dd>
@@ -285,11 +290,15 @@ export default function ProductDetailPage() {
               </dt>
               <dd className="mt-1 break-words [overflow-wrap:anywhere] leading-6 text-slate-900 dark:text-slate-100">{product.location}</dd>
             </div>
+            <div><dt className="text-sm text-slate-500 dark:text-slate-400">Опубліковано</dt>
+              <dd className="mt-1">{new Date(product.createdAt).toLocaleDateString('uk-UA')}</dd>
+            </div>
           </dl>
+        </div>
 
-          <section aria-labelledby="seller-heading" className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-            <h2 id="seller-heading" className="text-lg font-semibold text-slate-900 dark:text-slate-100">Продавець</h2>
-            <div className="mt-4 flex items-start gap-3">
+          <section aria-labelledby="seller-heading" className="min-w-0 lg:col-span-2 sm:flex sm:items-center sm:justify-between sm:gap-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+            <h2 id="seller-heading" className="sm:sr-only text-lg font-semibold text-slate-900 dark:text-slate-100">Продавець</h2>
+            <div className="mt-4 flex items-start gap-3 sm:mt-0 min-w-0">
               <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-[#244393] dark:bg-slate-800 dark:text-blue-400">
                 <SellerAvatar key={product.user.avatarUrl} url={product.user.avatarUrl} />
               </span>
@@ -319,7 +328,7 @@ export default function ProductDetailPage() {
                 target={contact.kind === 'telegram' ? '_blank' : undefined}
                 rel={contact.kind === 'telegram' ? 'noopener noreferrer' : undefined}
                 aria-label={contact.kind === 'telegram' ? 'Написати в Telegram (відкриється в новій вкладці)' : 'Написати продавцю на email'}
-                className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#244393] px-4 py-3 text-center font-semibold text-white transition-colors hover:bg-[#1b3270] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393] dark:bg-blue-600 dark:hover:bg-blue-500"
+                className="mt-6 sm:mt-0 flex min-h-12 w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-xl bg-[#244393] px-4 py-3 text-center font-semibold text-white transition-colors hover:bg-[#1b3270] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393] dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 {contact.kind === 'telegram'
                   ? <Send aria-hidden="true" className="size-5 shrink-0" />
@@ -330,14 +339,27 @@ export default function ProductDetailPage() {
               <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">Контакт продавця не вказано.</p>
             )}
           </section>
-        </div>
 
         <section aria-labelledby="description-heading" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6 lg:col-span-2">
           <h2 id="description-heading" className="text-xl font-semibold text-slate-900 dark:text-slate-100">Опис товару</h2>
           <p className="mt-4 whitespace-pre-line break-words [overflow-wrap:anywhere] leading-7 text-slate-700 dark:text-slate-300">{product.description}</p>
+          {product.status !== 'SOLD' && <ReportButton key={'report-' + product.id} product={product} />}
         </section>
       </div>
       {product.categoryId && <RelatedListings key={product.id} id={product.id} categoryId={product.categoryId} />}
     </article>
   )
+}
+
+function Favorite({ id }: { id: string }) {
+  const favorites = useFavorites()
+  const selected = favorites.has(id)
+  return <>
+    <button className="inline-flex items-center gap-2 text-sm font-medium" aria-pressed={selected}
+      disabled={favorites.disabled(id)} onClick={() => void favorites.toggle(id)}>
+      <Heart size={18} className={selected ? 'fill-rose-500 text-rose-500' : ''}/>
+      {selected ? 'В обраному' : 'В обране'}
+    </button>
+    {favorites.error && <p role="alert">{favorites.error} {favorites.reload && <button onClick={favorites.reload}>Повторити</button>}</p>}
+  </>
 }
