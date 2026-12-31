@@ -75,8 +75,9 @@ export const authPaths = {
   },
   '/users/{id}': {
     get: {
-      tags: ['Sellers'], operationId: 'getSeller', summary: 'Public seller and active listings, newest first',
+      tags: ['Sellers'], operationId: 'getSeller', summary: 'Public seller and active listings',
       parameters: [
+        { in: 'query', name: 'sort', description: 'Newest first or sort by price.', schema: { type: 'string', enum: ['newest', 'asc', 'desc'], default: 'newest' } },
         { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
         { in: 'query', name: 'page', schema: { type: 'integer', minimum: 1, maximum: 1000000, default: 1 } },
       ],

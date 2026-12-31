@@ -74,8 +74,17 @@ export const productPaths = {
     get: {
       tags: ['Categories'], operationId: 'getCategories',
       summary: 'List categories in ascending name order',
+      parameters: [{ in: 'query', name: 'catalog', description: 'Include meeting places and legacy filter values.', schema: { type: 'integer', enum: [1] } }],
       responses: {
-        200: jsonResponse('Available categories.', list(schemaRef('Category'))),
+        200: jsonResponse('Available categories.', {
+          type: 'object', required: ['data'], properties: {
+            data: { type: 'array', items: schemaRef('Category') },
+            locations: { type: 'array', items: { type: 'object', properties: {
+              name: { type: 'string' }, kind: { type: 'string' }, position: { type: 'integer' },
+            } } },
+            legacy: { type: 'array', items: { type: 'string' } },
+          },
+        }),
         ...serverError,
       },
     },
@@ -87,8 +96,9 @@ export const productPaths = {
       parameters: [
         ...pagination,
         { name: 'search', in: 'query', description: 'Case-insensitive match in title or description.', schema: { type: 'string' } },
+        { name: 'condition', in: 'query', schema: { type: 'string', enum: ['NEW', 'USED'] } },
         { name: 'categoryId', in: 'query', schema: uuid },
-        { name: 'location', in: 'query', description: 'Case-insensitive partial match.', schema: { type: 'string' } },
+        { name: 'location', in: 'query', description: 'Exact meeting place name.', schema: { type: 'string' } },
         { name: 'minPrice', in: 'query', description: 'Inclusive lower bound in UAH.', schema: { type: 'number' } },
         { name: 'maxPrice', in: 'query', description: 'Inclusive upper bound in UAH. Set to 0 for free items.', schema: { type: 'number' } },
         { name: 'sortBy', in: 'query', schema: { type: 'string', enum: ['createdAt', 'price'], default: 'createdAt' } },
@@ -102,7 +112,7 @@ export const productPaths = {
     post: {
       tags: ['Products'], operationId: 'createProduct', security,
       summary: 'Create an active listing',
-      description: 'Use a category ID from GET /categories and your unused photo URLs from POST /upload (valid for 24 hours). Text length checks apply after trimming.',
+      description: 'Use a location name and category ID from GET /categories?catalog=1 and your unused photo URLs from POST /upload (valid for 24 hours). Text length checks apply after trimming.',
       requestBody: {
         required: true,
         content: { 'application/json': { schema: schemaRef('CreateProductRequest') } },
