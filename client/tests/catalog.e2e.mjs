@@ -41,6 +41,7 @@ const categories = [
 ]
 const products = Array.from({ length: 61 }, (_, index) => ({
   id: `listing-${index + 1}`, title: `Оголошення ${index + 1}`, description: `Опис ${index + 1}`,
+  condition: index % 2 ? 'NEW' : 'USED',
   price: index % 5 === 0 ? 0 : (index + 1) * 10, images: [],
   category: categories[index === 60 ? 2 : index % 2],
   location: index === 60 ? 'Гуртожиток №11' : index % 3 === 0 ? 'Головний корпус' : '5-й корпус',
@@ -196,7 +197,8 @@ async function respond(event) {
   const filtered = products.filter((p) =>
     (!query.has('search') || `${p.title} ${p.description}`.toLowerCase().includes(query.get('search').toLowerCase())) &&
     (!query.has('categoryId') || p.category.id === query.get('categoryId')) &&
-    (!query.has('location') || p.location.includes(query.get('location'))) &&
+    (!query.has('location') || p.location === query.get('location')) &&
+    (!query.has('condition') || p.condition === query.get('condition')) &&
     (!query.has('minPrice') || p.price >= Number(query.get('minPrice'))) &&
     (!query.has('maxPrice') || p.price <= Number(query.get('maxPrice'))))
   if (query.get('sortBy') === 'price') filtered.sort((a, b) =>
@@ -392,6 +394,15 @@ try {
     assert(await evaluate('document.documentElement.classList.contains("dark")'))
     await evaluate('[...document.querySelectorAll("button")].find(button => button.getAttribute("aria-label") === "Увімкнути світлу тему" && button.checkVisibility()).click()')
     await waitFor('!document.documentElement.classList.contains("dark")')
+  })
+  await test('condition chip clears the filter and preserves the search', async () => {
+    await navigate('/catalog?condition=NEW&q=Оголошення')
+    assert.equal(requests.at(-1).condition, 'NEW')
+    await click('Новий ×')
+    await loaded()
+    assert.equal((await params()).get('condition'), null)
+    assert.equal((await params()).get('q'), 'Оголошення')
+    await navigate()
   })
   await test('mobile filters open without horizontal overflow', async () => {
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })

@@ -13,7 +13,8 @@ async function request(method, path, expected, token, body) {
   return res.json();
 }
 
-const { data: categories } = await request('GET', 'categories', 200);
+const { data: categories, locations } = await request('GET', 'categories?catalog=1', 200);
+assert.ok(locations[0]?.name, 'Apply the catalog directory migration before testing');
 assert.ok(categories[0]?.id, 'Seed test categories before running this test');
 await request('GET', 'products/mine', 401);
 const accounts = [];
@@ -25,7 +26,7 @@ for (const name of ['Alice', 'Bob']) {
   const ids = [];
   for (const title of ['First listing', 'Second listing']) {
     const { product } = await request('POST', 'products', 201, token, {
-      title, description: 'Ownership test listing', location: 'Campus', categoryId: categories[0].id,
+      title, description: 'Ownership test listing', location: locations[0].name, categoryId: categories[0].id,
     });
     ids.push(product.id);
   }

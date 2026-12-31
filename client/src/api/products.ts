@@ -48,7 +48,7 @@ export interface SellerPageData extends ProductsResponse {
   profile: { id: string; name: string; avatarUrl: string | null; institute: string | null; createdAt: string }
 }
 
-export async function getSeller(id: string, page: number, signal: AbortSignal, sort = 'newest') {
+export async function getSeller(id: string, page: number, signal: AbortSignal, sort: 'newest' | 'asc' | 'desc' = 'newest') {
   const response = await apiFetch('/users/' + encodeURIComponent(id) + '?page=' + page + '&sort=' + encodeURIComponent(sort), { signal })
   if (response.status === 404) return null
   const result = await readJson<SellerPageData>(response)
@@ -107,7 +107,11 @@ export async function getDirectory(signal?: AbortSignal) {
     locations: { name: string; kind: string }[]
     legacy: string[]
   }>(response)
-  if (!Array.isArray(result.data) || !Array.isArray(result.locations) || !Array.isArray(result.legacy))
+  if (!Array.isArray(result?.data) || !result.data.every(c =>
+      typeof c?.id === 'string' && typeof c.name === 'string' && typeof c.slug === 'string') ||
+      !Array.isArray(result.locations) || !result.locations.every(l =>
+        typeof l?.name === 'string' && ['campus', 'dorm', 'other'].includes(l.kind)) ||
+      !Array.isArray(result.legacy) || !result.legacy.every(value => typeof value === 'string'))
     throw invalidResponse()
   return {
     categories: result.data,
