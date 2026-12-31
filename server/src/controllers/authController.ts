@@ -102,17 +102,19 @@ export const refresh = async (req: Request, res: Response): Promise<void> => {
 
 export const register = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { email, password, name, telegram, institute } = req.body;
+    const { email, password, name, telegram, institute } = req.body ?? {};
 
-    if (!email || !password || !name) {
+    if (typeof email !== 'string' || email.length > 254 || !/^[a-z0-9_+.'%-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(email.trim()) ||
+        typeof name !== 'string' || !name.trim() || name.trim().length > 80 ||
+        [telegram, institute].some(v => v != null && (typeof v !== 'string' || v.length > 120))) {
       res.status(400).json({
         message: "Обов'язкові поля: email, password, name",
       });
       return;
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
-    const cleanName = String(name).trim();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanName = name.trim();
 
     if (!validNewPassword(password)) {
       res.status(400).json({
@@ -165,21 +167,22 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       user: newUser,
     });
   } catch (error) {
-    console.error('Помилка реєстрації:', error);
+    console.error('Помилка реєстрації:', error instanceof Error ? error.name : 'Unknown');
     res.status(500).json({ message: 'Помилка сервера під час реєстрації' });
   }
 };
 
 export const login = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || !email.trim() || email.length > 254 ||
+        typeof password !== 'string' || !password || password.length > 1024) {
       res.status(400).json({ message: 'Введіть email та пароль' });
       return;
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanEmail = email.trim().toLowerCase();
 
     const user = await prisma.user.findUnique({
       where: { email: cleanEmail },
@@ -230,7 +233,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       },
     });
   } catch (error) {
-    console.error('Помилка входу:', error);
+    console.error('Помилка входу:', error instanceof Error ? error.name : 'Unknown');
     res.status(500).json({ message: 'Помилка сервера під час входу' });
   }
 };
@@ -264,7 +267,7 @@ export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
 
     res.status(200).json(user);
   } catch (error) {
-    console.error('Помилка отримання профілю:', error);
+    console.error('Помилка отримання профілю:', error instanceof Error ? error.name : 'Unknown');
     res.status(500).json({ message: 'Помилка сервера' });
   }
 };

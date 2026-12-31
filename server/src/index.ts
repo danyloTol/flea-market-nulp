@@ -1,6 +1,6 @@
+import { configureApi, apiError } from './middleware/apiPolicy';
 import { requestCleanup } from './services/media';
 import express, { Request, Response } from 'express';
-import cors from 'cors';
 import dotenv from 'dotenv';
 import productRoutes from './routes/productRoutes';
 import favoriteRoutes from './routes/favoriteRoutes';
@@ -16,8 +16,7 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors());
-app.use(express.json());
+configureApi(app);
 
 app.use('/api', (req, res, next) => {
   if (['DELETE', 'PATCH', 'PUT'].includes(req.method)) {
@@ -39,6 +38,9 @@ app.use('/api/moderation', moderationRoutes);
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', message: 'FleaMarket NULP Server is running!' });
 });
+
+app.use((_req, res) => { res.status(404).json({ message: 'Маршрут не знайдено.' }); });
+app.use(apiError);
 
 app.listen(PORT, (error?: Error) => {
   if (error) {

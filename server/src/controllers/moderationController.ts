@@ -23,7 +23,7 @@ export const getUsers = async (_req: AuthRequest, res: Response): Promise<void> 
 
     res.status(200).json({ users });
   } catch (error) {
-    console.error('Помилка отримання списку користувачів:', error);
+    console.error('Помилка отримання списку користувачів:', error instanceof Error ? error.name : 'Unknown');
     res.status(500).json({ message: 'Помилка сервера при отриманні користувачів' });
   }
 };
@@ -89,7 +89,7 @@ export const setUserBan = async (req: AuthRequest, res: Response): Promise<void>
       user: updatedUser,
     });
   } catch (error) {
-    console.error('Помилка зміни статусу бану:', error);
+    console.error('Помилка зміни статусу бану:', error instanceof Error ? error.name : 'Unknown');
     res.status(500).json({ message: 'Помилка сервера при оновленні статусу бану' });
   }
 };
@@ -130,7 +130,7 @@ export const deleteUser = async (req: AuthRequest, res: Response): Promise<void>
 
     res.status(200).json({ message: 'Користувача та всі його оголошення видалено' });
   } catch (error) {
-    console.error('Помилка видалення користувача:', error);
+    console.error('Помилка видалення користувача:', error instanceof Error ? error.name : 'Unknown');
     res.status(500).json({ message: 'Помилка сервера при видаленні користувача' });
   }
 };

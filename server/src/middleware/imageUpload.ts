@@ -5,7 +5,7 @@ const storage = multer.memoryStorage();
 const sizeLimit = 5 * 1024 * 1024;
 const upload = multer({
   storage,
-  limits: { fileSize: sizeLimit },
+  limits: { fileSize: sizeLimit, files: 1, fields: 0, parts: 2 },
 });
 
 export const imageUpload: RequestHandler = (req, res, next) => {

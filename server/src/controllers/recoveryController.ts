@@ -1,3 +1,4 @@
+import { limited } from '../services/rateLimit';
 import { createHash, randomBytes } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import type { Request, Response } from 'express';
@@ -7,22 +8,6 @@ import { refreshCookieOptions } from './authController';
 
 const minute = 60_000;
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
-const buckets = new Map<string, { end: number; hits: number }>();
-
-function limited(key: string, max: number) {
-  const now = Date.now();
-  let bucket = buckets.get(key);
-  if (!bucket || bucket.end <= now) {
-    if (buckets.size >= 10000) {
-      for (const [id, entry] of buckets) if (entry.end <= now) buckets.delete(id);
-      if (buckets.size >= 10000) return true;
-    }
-    bucket = { end: now + 15 * minute, hits: 0 };
-    buckets.set(key, bucket);
-  }
-  return ++bucket.hits > max;
-}
-
 function mailSettings() {
   const key = process.env.RESEND_API_KEY?.trim();
   const from = process.env.RESEND_FROM?.trim();
