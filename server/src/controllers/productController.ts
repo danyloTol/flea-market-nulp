@@ -31,6 +31,16 @@ async function listProducts(req: Request, res: Response, where: Prisma.ProductWh
       limit = '12',
     } = req.query;
 
+    const invalidNumber = [minPrice, maxPrice].some(value => value !== undefined &&
+      (typeof value !== 'string' || !value.trim() || !Number.isFinite(Number(value)) || Number(value) < 0));
+    if (invalidNumber || Number(minPrice) > Number(maxPrice) ||
+        [page, limit].some(value => typeof value !== 'string' || !/^[1-9]\d{0,6}$/.test(value)) ||
+        [search, categoryId, location].some(value => value !== undefined &&
+          (typeof value !== 'string' || value.length > 256))) {
+      res.status(400).json({ message: 'Перевірте параметри каталогу.' });
+      return;
+    }
+
     if (typeof search === 'string' && search.trim() !== '') {
       where.OR = [
         { title: { contains: search.trim(), mode: 'insensitive' } },
@@ -92,7 +102,7 @@ async function listProducts(req: Request, res: Response, where: Prisma.ProductWh
       },
     });
   } catch (error) {
-    console.error('Помилка при отриманні списку товарів:', error);
+    console.error('Помилка при отриманні списку товарів:', error instanceof Error ? error.name : 'Unknown');
     res.status(500).json({ message: 'Помилка сервера при отриманні товарів' });
   }
 }
@@ -127,7 +137,7 @@ export const getMyProducts = async (req: AuthRequest, res: Response): Promise<vo
       pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
     });
   } catch (error) {
-    console.error('Помилка отримання власних оголошень:', error);
+    console.error('Помилка отримання власних оголошень:', error instanceof Error ? error.name : 'Unknown');
     res.status(500).json({ message: 'Помилка сервера при отриманні власних оголошень' });
   }
 };
@@ -179,7 +189,7 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
       user: { ...seller, email: showEmail ? email : null, telegram: showTelegram ? telegram : null },
     });
   } catch (error) {
-    console.error('Помилка при отриманні товару:', error);
+    console.error('Помилка при отриманні товару:', error instanceof Error ? error.name : 'Unknown');
     res.status(500).json({ message: 'Помилка сервера' });
   }
 };
@@ -298,7 +308,7 @@ export const editProduct = async (req: AuthRequest, res: Response): Promise<void
       res.status(404).json({ message: 'Товар не знайдено' });
       return;
     }
-    console.error('Failed to edit listing:', error);
+    console.error('Failed to edit listing:', error instanceof Error ? error.name : 'Unknown');
     res.status(500).json({ message: 'Не вдалося оновити оголошення' });
   }
 };
@@ -331,7 +341,7 @@ export const createProduct = async (req: AuthRequest, res: Response): Promise<vo
       res.status(400).json({ message: 'Фото недоступне. Видаліть його з форми та завантажте знову.' });
       return;
     }
-    console.error('Помилка створення товару:', error);
+    console.error('Помилка створення товару:', error instanceof Error ? error.name : 'Unknown');
     res.status(500).json({ message: 'Помилка сервера при створенні оголошення' });
   }
 };
@@ -345,7 +355,7 @@ export const updateProductStatus = async (req: AuthRequest, res: Response): Prom
       res.status(400).json({ message: 'Некоректний ідентифікатор товару' });
       return;
     }
-    const { status } = req.body;
+    const { status } = req.body ?? {};
 
     if (!userId) {
       res.status(401).json({ message: 'Неавторизовано' });
@@ -383,7 +393,7 @@ export const updateProductStatus = async (req: AuthRequest, res: Response): Prom
       product: updatedProduct,
     });
   } catch (error) {
-    console.error('Помилка оновлення статусу:', error);
+    console.error('Помилка оновлення статусу:', error instanceof Error ? error.name : 'Unknown');
     res.status(500).json({ message: 'Помилка сервера' });
   }
 };
@@ -423,7 +433,7 @@ export const deleteProduct = async (req: AuthRequest, res: Response): Promise<vo
 
     res.status(200).json({ message: 'Оголошення успішно видалено' });
   } catch (error) {
-    console.error('Помилка видалення товару:', error);
+    console.error('Помилка видалення товару:', error instanceof Error ? error.name : 'Unknown');
     res.status(500).json({ message: 'Помилка сервера при видаленні оголошення' });
   }
 };

@@ -3,7 +3,7 @@ import type { AuthRequest } from '../middleware/authMiddleware';
 import prisma from '../prisma';
 
 function fail(res: Response, error: unknown) {
-  console.error('Favorites request failed:', error);
+  console.error('Favorites request failed:', error instanceof Error ? error.name : 'Unknown');
   res.status(500).json({ message: 'Не вдалося обробити запит до обраного' });
 }
 

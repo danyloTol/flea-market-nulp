@@ -98,6 +98,7 @@ export const authPaths = {
         },
       } } } },
       responses: {
+        429: jsonResponse('Rate limit reached. See Retry-After.', schemaRef('Message')),
         204: { description: 'Password changed. Sign in again.' },
         400: responseRef('BadRequest'), 401: responseRef('Unauthorized'),
         403: jsonResponse('Incorrect password or blocked account.', schemaRef('Message')),
@@ -136,6 +137,7 @@ export const authPaths = {
       description: signInGuide,
       requestBody: credentials('RegisterRequest'),
       responses: {
+        429: jsonResponse('Rate limit reached. See Retry-After.', schemaRef('Message')),
         201: {
           ...jsonResponse('Account created.', schemaRef('RegisterResponse')),
           headers: cookieHeaders,
@@ -154,6 +156,7 @@ export const authPaths = {
       description: signInGuide,
       requestBody: credentials('LoginRequest'),
       responses: {
+        429: jsonResponse('Rate limit reached. See Retry-After.', schemaRef('Message')),
         200: {
           ...jsonResponse('Session created.', schemaRef('LoginResponse')),
           headers: cookieHeaders,

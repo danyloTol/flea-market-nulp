@@ -2,9 +2,21 @@
 
 FleaMarket NULP is a student marketplace for Lviv Polytechnic National University. Students can list items for sale or give them away, search the catalog, and contact sellers directly.
 
-## Beta release
+## v1.0 release candidate
 
-**Version `v0.1.0-beta.1`** is the first beta release of the marketplace. It covers the core listing workflow from publishing an item with photos to marking it as sold.
+The portfolio branch extends the university beta (`v0.1.0-beta.1`) with seller profiles, favorites, account recovery, session revocation, listing moderation and managed media cleanup. The university deployment still serves the beta.
+
+### Deployment checklist
+
+1. Use a dedicated PostgreSQL database and Cloudinary folder. Configure secrets from `server/.env.example` outside Git. Run `npm ci`, `npx prisma generate`, `npm run build`, `npx prisma migrate deploy`, then `npx prisma db seed` from `server`. Start with `npm start`.
+2. Set `NODE_ENV=production` and `APP_ORIGIN` to the exact HTTPS frontend origin. Set `API_ORIGIN` for Swagger on a separate API host. Configure `TRUSTED_PROXIES` only for verified proxy IPs/CIDRs. Confirm independent visitors have separate limits.
+3. **Before publishing**, replace the university API destination in `client/vercel.json` with the portfolio backend. Preserve the API rewrite before the SPA fallback. Build `client` with `npm ci` and `npm run build`, publish `dist` and leave `VITE_API_BASE_URL` unset.
+4. Check the deployed frontend with `node scripts/check-deploy.mjs https://your-frontend.example`. Verify mobile navigation, login, session renewal, photo upload, listing visibility across accounts and logout. Use a verified sender to test recovery with a second recipient.
+5. Run both test suites and browser tests before tagging. Do not point preview builds at the university database.
+
+### API limits
+
+JSON bodies are limited to 32 KiB. Each upload accepts one image under 5 MiB. Per IP and route, the 15-minute limits are 5 registrations, 20 login attempts, password changes or reports, and 60 avatar or listing uploads. Counters are in memory per server process. Origin checks apply to browser writes. Native clients without an Origin still require normal authentication.
 
 ### What you can do
 

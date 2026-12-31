@@ -1,3 +1,5 @@
+import { LOCATIONS } from '../../locations'
+import { useAuth } from '../../context/AuthContext'
 import { useState } from 'react'
 import { GraduationCap, MapPin } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -7,11 +9,6 @@ type FooterLink = {
   to: string
 }
 
-type CampusLink = {
-  label: string
-  location: string
-}
-
 const usefulLinks: readonly FooterLink[] = [
   { label: 'Головна', to: '/' },
   { label: 'Каталог оголошень', to: '/catalog' },
@@ -19,17 +16,15 @@ const usefulLinks: readonly FooterLink[] = [
   { label: 'Увійти', to: '/login' },
 ]
 
-const campusLinks: readonly CampusLink[] = [
-  { label: 'Головний корпус (ГУК)', location: 'ГУК' },
-  { label: 'Навчальний корпус №1', location: 'Корпус 1' },
-  { label: 'Навчальний корпус №2', location: 'Корпус 2' },
-  { label: 'Студмістечко', location: 'Студмістечко' },
-]
+const campusLinks = LOCATIONS.filter(({ value }) =>
+  ['guk', 'corpus-1', 'corpus-4', 'studmistechko'].includes(value))
+
 
 const linkClasses =
   'inline-flex min-h-8 items-center rounded-md text-sm leading-6 text-slate-600 transition-colors hover:text-[#244393] hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244393] dark:text-slate-400 dark:hover:text-blue-400 dark:focus-visible:outline-blue-400'
 
 export default function Footer() {
+  const { user } = useAuth()
   const [year] = useState(() => new Date().getFullYear())
 
   return (
@@ -63,7 +58,7 @@ export default function Footer() {
               Корисні посилання
             </h2>
             <ul className="space-y-1.5">
-              {usefulLinks.map(({ label, to }) => (
+              {usefulLinks.filter(item => !user || item.to !== '/login').map(({ label, to }) => (
                 <li key={to}>
                   <Link to={to} className={linkClasses}>
                     {label}
@@ -79,10 +74,10 @@ export default function Footer() {
               Популярні корпуси
             </h2>
             <ul className="space-y-1.5">
-              {campusLinks.map(({ label, location }) => (
-                <li key={location}>
+              {campusLinks.map(({ label }) => (
+                <li key={label}>
                   <Link
-                    to={`/catalog?location=${encodeURIComponent(location)}`}
+                    to={`/catalog?location=${encodeURIComponent(label)}`}
                     className={linkClasses}
                   >
                     {label}
