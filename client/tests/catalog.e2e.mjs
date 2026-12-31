@@ -290,7 +290,6 @@ try {
   })
   await test('home page retains its API filters when Navbar search opens catalog', async () => {
     await navigate('/?categoryId=books-uuid&page=2')
-    await loaded()
     await input('input[name=q]', 'Оголошення')
     await evaluate('document.querySelector("form[role=search]").requestSubmit()'); await loaded()
     assert.equal(await evaluate('location.pathname'), '/catalog')
@@ -299,6 +298,8 @@ try {
     assert.equal(await evaluate('document.querySelector("h1").textContent.trim()'), 'Каталог оголошень')
   })
   await test('category, location, prices, free-only and reset work together', async () => {
+    await navigate('/catalog?q=Оголошення')
+    await waitFor('document.querySelector("input[value=books-uuid]")')
     await evaluate('document.querySelector("input[value=books-uuid]").click()'); await loaded()
     await evaluate('const select = document.querySelector("#location-select"); select.value = "Головний корпус"; select.dispatchEvent(new Event("change", { bubbles: true }))'); await loaded()
     await input('#price-from', '100'); await input('#price-to', '400'); await loaded()
@@ -326,7 +327,7 @@ try {
     assert(await evaluate('document.body.textContent.includes("Нічого не знайдено")'))
   })
   await test('HTTP, network and metadata errors recover using retry', async () => {
-    for (const failure of ['error', 'offline', 'options-error']) {
+    for (const failure of ['error', 'offline']) {
       mode = failure
       await send('Page.navigate', { url: base + '/catalog' })
       await waitFor('document.querySelector("[role=alert]")')
@@ -334,6 +335,19 @@ try {
       mode = 'normal'
       await click('Спробувати ще раз'); await loaded()
       assert.equal(await count(), 12)
+    }
+  })
+  await test('metadata retry restores filters while listings stay visible', async () => {
+    mode = 'options-error'
+    try {
+      await navigate()
+      await waitFor('document.querySelector("[role=status] button")')
+      assert.equal(await count(), 12)
+      mode = 'normal'
+      await click('Повторити')
+      await waitFor('document.querySelector("input[value=books-uuid]") && !document.querySelector("[role=status] button")')
+    } finally {
+      mode = 'normal'
     }
   })
   await test('favorites require login, persist across reloads and stay private to each account', async () => {
