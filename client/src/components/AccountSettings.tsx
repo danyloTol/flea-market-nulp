@@ -170,7 +170,7 @@ function SignOut() {
         setFailed(true)
         setBusy(false)
       }
-    }} className="rounded-xl border border-slate-300 px-5 py-3 font-semibold dark:border-slate-600">Р’РёР№С‚Рё</button>
-    {failed && <p role="alert">РќРµ РІРґР°Р»РѕСЃСЏ РІРёР№С‚Рё. РџРµСЂРµРІС–СЂС‚Рµ Р·вЂ™С”РґРЅР°РЅРЅСЏ С‚Р° РїРѕРІС‚РѕСЂС–С‚СЊ СЃРїСЂРѕР±Сѓ.</p>}
+    }} className="rounded-xl border border-slate-300 px-5 py-3 font-semibold dark:border-slate-600">Вийти</button>
+    {failed && <p role="alert">Не вдалося вийти. Перевірте з’єднання та повторіть спробу.</p>}
   </section>
 }
