@@ -54,54 +54,27 @@ test('invalid JSON and network failures reject', async (t) => {
   await assert.rejects(api.getProducts('page=1'), { name: 'ApiError', kind: 'network', status: 0 })
 })
 
-test('filter options include later pages, real UUIDs and unmodified locations', async (t) => {
-  const pages = []
-  const otherCategory = { id: 'clothing-uuid', name: 'Одяг та аксесуари', slug: 'clothing' }
-  t.mock.method(globalThis, 'fetch', async (url) => {
-    const params = new URL(url, 'http://localhost').searchParams
-    assert.equal(params.get('limit'), '50')
-    assert.deepEqual([...params.keys()].sort(), ['limit', 'page'])
-    const page = Number(params.get('page'))
-    pages.push(page)
-    return Response.json({
-      data: page === 1
-        ? [product, product]
-        : [{ category: otherCategory, location: 'Гуртожиток №10 (Лукаша)' }],
-      pagination: { totalPages: 2 },
-    })
+test('one metadata request includes unused categories and legacy locations', async t => {
+  const mock = t.mock.method(globalThis, 'fetch', async url => {
+    assert.equal(url, '/api/categories?catalog=1')
+    return Response.json({ data: [category], locations: [{ name: 'ГУК', kind: 'campus' }], legacy: ['Старий корпус'] })
   })
   const options = await api.getCatalogOptions()
-  assert.deepEqual(pages, [1, 2])
-  assert.deepEqual(options.categories, [
-    { id: 'all', label: 'Усі категорії' },
-    { id: category.id, label: category.name },
-    { id: otherCategory.id, label: otherCategory.name },
-  ])
-  assert.deepEqual(options.locations.map(({ id }) => id), [
-    'all', product.location, 'Гуртожиток №10 (Лукаша)',
-  ])
+  assert.equal(mock.mock.callCount(), 1)
+  assert.deepEqual(options.locations.map(o => o.id), ['all', 'ГУК', 'Старий корпус'])
+  assert.equal(options.categories[1].id, category.id)
 })
 
-test('an empty catalog still offers the all categories and locations options', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () => Response.json({
-    data: [], pagination: { totalPages: 0 },
-  }))
+test('an empty directory keeps reset options', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: [], locations: [], legacy: [] }))
   const options = await api.getCatalogOptions()
   assert.equal(options.categories.length, 1)
   assert.equal(options.locations.length, 1)
-  assert.equal(options.categories[0].id, 'all')
 })
 
-test('a later metadata page failure rejects rather than supplying incomplete filters', async (t) => {
-  let requests = 0
-  t.mock.method(globalThis, 'fetch', async () => {
-    requests += 1
-    return requests === 1
-      ? Response.json({ data: [product], pagination: { totalPages: 2 } })
-      : new Response('', { status: 500 })
-  })
+test('incomplete metadata is rejected', async t => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: [] }))
   await assert.rejects(api.getCatalogOptions())
-  assert.equal(requests, 2)
 })
 
 test('canceling metadata loading stops before requesting more pages', async (t) => {

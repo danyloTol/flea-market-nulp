@@ -32,6 +32,7 @@ function catalogMessage(error: unknown) {
 export default function ProductCatalog({ title }: { title: string }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const filters: FilterState = {
+    condition: searchParams.get('condition') || '',
     category: searchParams.get('categoryId') || 'all',
     location: searchParams.get('location') || 'all',
     priceFrom: searchParams.get('minPrice') || '',
@@ -48,6 +49,7 @@ export default function ProductCatalog({ title }: { title: string }) {
     sortBy: sortBy === 'price' ? sortBy : undefined,
     order: order === 'asc' ? order : undefined,
     search: searchParams.get('q')?.trim(),
+    condition: filters.condition,
     categoryId: filters.category === 'all' ? undefined : filters.category,
     location: filters.location === 'all' ? undefined : filters.location,
     minPrice: filters.onlyFree ? '0' : filters.priceFrom,
@@ -105,6 +107,7 @@ export default function ProductCatalog({ title }: { title: string }) {
   const changeFilters = (nextFilters: FilterState) => {
     const next = new URLSearchParams(searchParams)
     const values = {
+      condition: nextFilters.condition,
       categoryId: nextFilters.category === 'all' ? '' : nextFilters.category,
       location: nextFilters.location === 'all' ? '' : nextFilters.location,
       minPrice: nextFilters.priceFrom,
@@ -139,11 +142,22 @@ export default function ProductCatalog({ title }: { title: string }) {
   const response = isCurrentResult && result.status === 'success' ? result.response : null
   const products = response?.data ?? []
   const pagination = response?.pagination
+  const labels: Record<string, string> = {
+    q: 'Пошук: ' + searchParams.get('q'),
+    categoryId: options?.categories.find(c => c.id === filters.category)?.label ?? 'Категорія',
+    location: filters.location,
+    condition: filters.condition === 'NEW' ? 'Новий' : 'Вживаний',
+    onlyFree: 'Безкоштовні',
+    minPrice: 'Від ' + filters.priceFrom + ' грн',
+    maxPrice: 'До ' + filters.priceTo + ' грн',
+  }
+  const active = Object.keys(labels).filter(k => k === 'onlyFree' ? filters.onlyFree : searchParams.get(k))
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       <div className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
         <FilterSidebar
+          total={pagination?.total}
           filters={filters}
           onChange={changeFilters}
           categories={options?.categories ?? [{ id: 'all', label: 'Усі категорії' }]}
@@ -151,6 +165,16 @@ export default function ProductCatalog({ title }: { title: string }) {
         />
 
         <section className="min-w-0 flex-1" aria-busy={!hasError && isLoading}>
+          {!!active.length && <div className="mb-4 flex flex-wrap gap-2">
+            {active.map(k => <button key={k} className="max-w-full rounded-full bg-blue-50 px-3 py-2 text-sm break-all text-blue-800 dark:bg-blue-950 dark:text-blue-200"
+              onClick={() => {
+                const next = new URLSearchParams(searchParams)
+                next.delete(k)
+                next.delete('page')
+                setSearchParams(next)
+              }}>{labels[k]} ×</button>)}
+            <button className="text-sm underline" onClick={() => setSearchParams({})}>Очистити все</button>
+          </div>}
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>
             <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-slate-100">
@@ -227,7 +251,7 @@ export default function ProductCatalog({ title }: { title: string }) {
               </p>
             </div>
           ) : (
-            <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid min-w-0 grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 xl:grid-cols-3">
               {products.map(product => (
                 <ListingCard key={product.id} product={product} isFav={favorites.has(product.id)}
                   disabled={favorites.disabled(product.id)} onToggle={() => void favorites.toggle(product.id)} />

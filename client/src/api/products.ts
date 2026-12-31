@@ -32,6 +32,7 @@ export interface ProductsResponse {
 }
 
 interface ProductsQuery {
+  condition?: string
   sortBy?: 'price' | 'createdAt'
   order?: 'asc' | 'desc'
   search?: string
@@ -99,36 +100,27 @@ export async function getProducts(
   return result
 }
 
-// Scan all pages so filters include categories and locations found only on later pages.
-export async function getCatalogOptions(signal?: AbortSignal): Promise<CatalogOptions> {
-  const categories = new Map<string, FilterOption>()
-  const locations = new Set<string>()
-  let page = 1
-  let totalPages = 1
-
-  do {
-    const result = await getProducts(createProductsQuery({ page, limit: 50 }), signal)
-    for (const product of result.data) {
-      categories.set(product.category.id, {
-        id: product.category.id,
-        label: product.category.name,
-      })
-      locations.add(product.location)
-    }
-    totalPages = result.pagination.totalPages
-    page += 1
-  } while (page <= totalPages)
-
+export async function getDirectory(signal?: AbortSignal) {
+  const response = await apiFetch('/categories?catalog=1', { signal })
+  const result = await readJson<{
+    data: ProductCategory[]
+    locations: { name: string; kind: string }[]
+    legacy: string[]
+  }>(response)
+  if (!Array.isArray(result.data) || !Array.isArray(result.locations) || !Array.isArray(result.legacy))
+    throw invalidResponse()
   return {
-    categories: [
-      { id: 'all', label: 'Усі категорії' },
-      ...Array.from(categories.values()).sort((a, b) => a.label.localeCompare(b.label, 'uk')),
-    ],
-    locations: [
-      { id: 'all', label: 'Будь-який корпус або гуртожиток' },
-      ...Array.from(locations).sort((a, b) => a.localeCompare(b, 'uk', { numeric: true }))
-        .map((location) => ({ id: location, label: location })),
-    ],
+    categories: result.data,
+    locations: result.locations.map(({ name, kind }) => ({ id: name, label: name, kind })),
+    legacy: result.legacy.map(name => ({ id: name, label: name, kind: 'legacy' })),
+  }
+}
+
+export async function getCatalogOptions(signal?: AbortSignal): Promise<CatalogOptions> {
+  const { categories, locations, legacy } = await getDirectory(signal)
+  return {
+    categories: [{ id: 'all', label: 'Усі категорії' }, ...categories.map(c => ({ id: c.id, label: c.name }))],
+    locations: [{ id: 'all', label: 'Усі локації' }, ...locations, ...legacy],
   }
 }
 

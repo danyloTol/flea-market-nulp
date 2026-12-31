@@ -178,7 +178,8 @@ async function respond(event) {
   const student = { id: 'student-id', name: 'Тестовий студент', email: 'student@example.org',
     telegram: null, institute: 'ІКНІ', role: browserRole }
   if (url.pathname.endsWith('/auth/me')) return fulfill({ ...student, id: account, ...profileChanges })
-  if (url.pathname.endsWith('/categories')) return fulfill({ data: categories })
+  if (url.pathname.endsWith('/categories') && mode === 'options-error') return fulfill({}, 500)
+  if (url.pathname.endsWith('/categories')) return fulfill({ data: categories, locations: [{ name: 'Головний корпус', kind: 'campus' }], legacy: ['Гуртожиток №11'] })
   if (url.pathname.endsWith('/moderation/users')) return fulfill({ users: [{ ...student,
     bannedAt: null, createdAt: '2026-12-01T12:00:00.000Z', _count: { products: 0 } }] })
   if (/\/products\/[^/]+$/.test(url.pathname) && !url.pathname.endsWith('/mine')) {
@@ -190,7 +191,7 @@ async function respond(event) {
   }
   requests.push(Object.fromEntries(query))
   if (mode === 'offline') return send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'InternetDisconnected' })
-  const fail = mode === 'error' || (mode === 'options-error' && query.get('limit') === '50')
+  const fail = mode === 'error'
   if (query.get('search') === 'повільний') await delay(400)
   const filtered = products.filter((p) =>
     (!query.has('search') || `${p.title} ${p.description}`.toLowerCase().includes(query.get('search').toLowerCase())) &&
