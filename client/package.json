@@ -1,12 +1,14 @@
 {
   "name": "client",
   "private": true,
+  "license": "MIT",
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" tests/*.test.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "node --test tests/catalog.e2e.mjs",
     "preview": "vite preview"
