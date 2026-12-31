@@ -1,25 +1,5 @@
-export type CategoryId =
-  | 'all'
-  | 'books'
-  | 'electronics'
-  | 'dorm'
-  | 'clothes'
-  | 'sport';
-
-export type LocationId =
-  | 'all'
-  | 'guk'
-  | 'corpus-1'
-  | 'corpus-4'
-  | 'corpus-5'
-  | 'corpus-19'
-  | 'studmistechko'
-  | 'dorm-1'
-  | 'dorm-3'
-  | 'dorm-8'
-  | 'dorm-11';
-
 export interface FilterState {
+  condition: string;
   category: string;
   location: string;
   priceFrom: string;
@@ -30,9 +10,11 @@ export interface FilterState {
 export interface FilterOption {
   id: string;
   label: string;
+  kind?: string;
 }
 
 export const INITIAL_FILTERS: FilterState = {
+  condition: '',
   category: 'all',
   location: 'all',
   priceFrom: '',

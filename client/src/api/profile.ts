@@ -1,24 +1,10 @@
-export const LPNU_INSTITUTES = [
-  'ІАДР',
-  'ІБІБ',
-  'ІВБІ',
-  'ІГДГ',
-  'ІГСН',
-  'ІНЕМ',
-  'ІЕСК',
-  'ІКТЕ',
-  'ІКНІ',
-  'ІКТА',
-  'ІМІТ',
-  'ІПМТ',
-  'ІППО',
-  'ІМФН',
-  'ІХХТ',
-] as const
-
-export type LpnuInstitute = (typeof LPNU_INSTITUTES)[number]
+import { ApiError, ensureOk, invalidResponse, readJson } from './http.ts'
+import { authFetch, endRevokedSession } from './session.ts'
 
 export interface CurrentProfile {
+  avatarUrl?: string | null
+  showEmail?: boolean
+  showTelegram?: boolean
   id: string
   name: string
   email: string
@@ -27,14 +13,10 @@ export interface CurrentProfile {
   role?: 'USER' | 'MODERATOR'
 }
 
-export interface UpdateProfilePayload {
-  telegram: string | null
-  institute: LpnuInstitute | null
-}
-
 export type ProductStatus = 'ACTIVE' | 'SOLD'
 
 export interface ProfileProduct {
+  hiddenReason?: string | null
   id: string
   userId: string
   title: string
@@ -45,73 +27,70 @@ export interface ProfileProduct {
   createdAt: string
 }
 
-export class ProfileApiError extends Error {
-  status: number
-
-  constructor(status: number, message: string) {
-    super(message)
-    this.name = 'ProfileApiError'
-    this.status = status
-  }
-}
-
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
-
 async function request(path: string, token: string, options: RequestInit = {}): Promise<Response> {
-  if (!token.trim()) throw new ProfileApiError(401, 'Увійдіть, щоб продовжити.')
-  const response = await fetch(`${apiBaseUrl}${path}`, {
-    ...options,
-    headers: { ...options.headers, Authorization: `Bearer ${token}` },
-  })
-  if (!response.ok) {
-    let message = 'Не вдалося виконати запит. Спробуйте ще раз.'
-    try {
-      const body: unknown = await response.json()
-      if (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string') {
-        message = body.message
-      }
-    } catch {}
-    throw new ProfileApiError(response.status, message)
-  }
+  if (!token.trim()) throw new ApiError(401, 'Увійдіть, щоб продовжити.')
+  const response = await authFetch(path, token, options)
+  await ensureOk(response)
   return response
 }
 
 function parseCurrentProfile(profile: unknown): CurrentProfile {
-  if (!profile || typeof profile !== 'object') throw new Error('Некоректна відповідь сервера')
+  if (!profile || typeof profile !== 'object') throw invalidResponse()
   const value = profile as Partial<CurrentProfile>
   if (
     typeof value.id !== 'string' ||
     typeof value.name !== 'string' ||
     typeof value.email !== 'string' ||
+    (value.avatarUrl != null && typeof value.avatarUrl !== 'string') ||
+    (value.showEmail !== undefined && typeof value.showEmail !== 'boolean') ||
+    (value.showTelegram !== undefined && typeof value.showTelegram !== 'boolean') ||
     !(value.telegram === null || typeof value.telegram === 'string') ||
     !(value.institute === null || typeof value.institute === 'string') ||
     (value.role !== undefined && value.role !== 'USER' && value.role !== 'MODERATOR')
   ) {
-    throw new Error('Некоректна відповідь сервера')
+    throw invalidResponse()
   }
   return value as CurrentProfile
 }
 
-export async function getCurrentProfile(token: string, signal?: AbortSignal): Promise<CurrentProfile> {
-  const response = await request('/auth/me', token, { signal })
-  const profile: unknown = await response.json()
-  return parseCurrentProfile(profile)
+type ProfileChanges = Partial<Pick<CurrentProfile, 'name' | 'telegram' | 'institute' | 'showEmail' | 'showTelegram'>>
+
+export async function saveProfile(token: string, changes: ProfileChanges) {
+  const response = await request('/users/me', token, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes),
+  })
+  return parseCurrentProfile(await readJson(response))
 }
 
-export async function updateCurrentProfile(
-  token: string,
-  payload: UpdateProfilePayload,
-  signal?: AbortSignal,
-): Promise<CurrentProfile> {
-  const response = await request('/auth/me', token, {
-    method: 'PATCH',
-    signal,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+export async function saveAvatar(token: string, image: File | null) {
+  const body = new FormData()
+  if (image) body.append('image', image)
+  const response = await request('/users/me/avatar', token, image ? { method: 'PUT', body } : { method: 'DELETE' })
+  const { avatarUrl } = await readJson<{ avatarUrl?: unknown }>(response)
+  if (avatarUrl !== null && typeof avatarUrl !== 'string') throw invalidResponse()
+  return avatarUrl
+}
+
+export async function changePassword(token: string, currentPassword: string, newPassword: string) {
+  await confirmAccountAction(token, '/users/me/password', 'PATCH', { currentPassword, newPassword })
+}
+
+export async function deleteAccount(token: string, currentPassword: string) {
+  await confirmAccountAction(token, '/users/me', 'DELETE', { currentPassword })
+}
+
+async function confirmAccountAction(token: string, path: string, method: string, data: Record<string, string>) {
+  const response = await request(path, token, {
+    method, credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   })
-  const body: unknown = await response.json()
-  const rawProfile = body && typeof body === 'object' && 'user' in body ? body.user : body
-  return parseCurrentProfile(rawProfile)
+  if (response.status !== 204) throw invalidResponse()
+  endRevokedSession(token)
+}
+
+export async function getCurrentProfile(token: string, signal?: AbortSignal): Promise<CurrentProfile> {
+  const response = await request('/auth/me', token, { signal })
+  const profile: unknown = await readJson(response)
+  return parseCurrentProfile(profile)
 }
 
 export function isProfileProduct(value: unknown): value is ProfileProduct {
@@ -137,7 +116,7 @@ export async function getOwnProducts(token: string, signal?: AbortSignal): Promi
   let totalPages = 1
   do {
     const response = await request(`/products/mine?page=${page}&limit=50`, token, { signal })
-    const body: unknown = await response.json()
+    const body: unknown = await readJson(response)
     if (
       !body ||
       typeof body !== 'object' ||
@@ -151,7 +130,7 @@ export async function getOwnProducts(token: string, signal?: AbortSignal): Promi
       !Number.isSafeInteger(body.pagination.totalPages) ||
       Number(body.pagination.totalPages) < 0
     ) {
-      throw new Error('Некоректна відповідь сервера')
+      throw invalidResponse()
     }
     for (const product of body.data) products.set(product.id, product)
     totalPages = Number(body.pagination.totalPages)
@@ -172,7 +151,7 @@ export async function changeProductStatus(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status }),
   })
-  const body: unknown = await response.json()
+  const body: unknown = await readJson(response)
   if (
     !body ||
     typeof body !== 'object' ||
@@ -181,7 +160,7 @@ export async function changeProductStatus(
     body.product.id !== id ||
     body.product.status !== status
   ) {
-    throw new Error('Некоректна відповідь сервера')
+    throw invalidResponse()
   }
   return body.product
 }

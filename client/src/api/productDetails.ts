@@ -1,5 +1,12 @@
+import type { ProductCondition } from './products'
+import { apiFetch, invalidResponse, readJson } from './http.ts'
 export interface ProductDetails {
+  createdAt?: string
+  status?: 'ACTIVE' | 'SOLD'
+  condition?: ProductCondition
   id: string
+  userId?: string
+  categoryId?: string
   title: string
   description: string
   price: number
@@ -8,18 +15,18 @@ export interface ProductDetails {
   category: { name: string }
   user: {
     name: string
-    email: string
+    avatarUrl?: string | null
+    email: string | null
     telegram: string | null
     institute: string | null
   }
 }
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
-
 function isProductDetails(value: unknown): value is ProductDetails {
   if (!value || typeof value !== 'object') return false
   const product = value as Partial<ProductDetails>
   return typeof product.id === 'string'
+    && (product.condition == null || product.condition === 'NEW' || product.condition === 'USED')
     && typeof product.title === 'string'
     && typeof product.description === 'string'
     && typeof product.price === 'number' && Number.isFinite(product.price)
@@ -29,7 +36,8 @@ function isProductDetails(value: unknown): value is ProductDetails {
     && typeof product.category.name === 'string'
     && product.user !== null && typeof product.user === 'object'
     && typeof product.user.name === 'string'
-    && typeof product.user.email === 'string'
+    && (product.user.avatarUrl == null || typeof product.user.avatarUrl === 'string')
+    && (product.user.email === null || typeof product.user.email === 'string')
     && (product.user.telegram === null || typeof product.user.telegram === 'string')
     && (product.user.institute === null || typeof product.user.institute === 'string')
 }
@@ -38,11 +46,9 @@ export async function getProductDetails(
   id: string,
   signal?: AbortSignal,
 ): Promise<ProductDetails | null> {
-  const response = await fetch(`${apiBaseUrl}/products/${encodeURIComponent(id)}`, { signal })
+  const response = await apiFetch(`/products/${encodeURIComponent(id)}`, { signal })
   if (response.status === 404) return null
-  if (!response.ok) throw new Error('Не вдалося завантажити оголошення')
-
-  const product: unknown = await response.json()
-  if (!isProductDetails(product)) throw new Error('Некоректна відповідь сервера')
+  const product: unknown = await readJson(response, 'Не вдалося завантажити оголошення')
+  if (!isProductDetails(product)) throw invalidResponse()
   return product
 }

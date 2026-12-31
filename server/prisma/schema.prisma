@@ -7,6 +7,11 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum ProductCondition {
+  NEW
+  USED
+}
+
 enum ProductStatus {
   ACTIVE
   SOLD
@@ -21,16 +26,42 @@ model User {
   id           String    @id @default(uuid())
   email        String    @unique
   passwordHash String
+  resetHash    String? @unique
+  resetExpiresAt DateTime?
   name         String
   telegram     String?
   institute    String?
+  avatarUrl    String?
+  avatarPublicId String?
+  avatarAsset    MediaAsset?
+  showEmail    Boolean   @default(true)
+  showTelegram Boolean   @default(true)
   createdAt    DateTime  @default(now())
   role  Role   @default(USER)
   bannedAt     DateTime?
+  banReason    String?
+  reports      Report[]
 
   products     Product[]
+  sessions     Session[]
+  favorites    Favorite[]
 
   @@map("users")
+}
+
+model Session {
+  id               String    @id @default(uuid())
+  userId           String
+  refreshTokenHash String    @unique
+  createdAt        DateTime  @default(now())
+  expiresAt        DateTime
+  revokedAt        DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
 }
 
 model Category {
@@ -49,8 +80,12 @@ model Product {
   description String
   price       Float         @default(0)
   images      String[]
+  assets      MediaAsset[]
   location    String
   status      ProductStatus @default(ACTIVE)
+  condition   ProductCondition?
+  hiddenReason String?
+  reports Report[]
   createdAt   DateTime      @default(now())
 
   userId      String
@@ -59,5 +94,84 @@ model Product {
   categoryId  String
   category    Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
+  favorites   Favorite[]
+
   @@map("products")
+}
+
+enum ReportStatus {
+  PENDING
+  DISMISSED
+  HIDDEN
+  RESTORED
+}
+
+model MediaAsset {
+  publicId String @id
+  cloud    String
+  folder   String
+  ownerId  String
+  url      String? @unique
+  avatar   Boolean
+  consumed Boolean @default(false)
+  dueAt    DateTime
+  productId String?
+  avatarOfId String? @unique
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  avatarOf User? @relation(fields: [avatarOfId], references: [id], onDelete: SetNull)
+
+  @@index([productId])
+  @@index([cloud, folder, dueAt])
+  @@map("media_assets")
+}
+
+model Report {
+  id String @id @default(uuid())
+  productId String
+  reporterId String?
+  reason String
+  details String?
+  status ReportStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  reporter User? @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([productId])
+  @@map("reports")
+}
+
+model ModerationAction {
+  id String @id @default(uuid())
+  moderatorId String
+  action String
+  targetId String
+  reportId String?
+  reason String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("moderation_actions")
+}
+
+model Favorite {
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+  @@index([productId])
+  @@index([userId, createdAt, productId])
+  @@map("favorites")
+}
+
+model Location {
+  name String @id
+  kind String
+  position Int
+
+  @@map("locations")
 }

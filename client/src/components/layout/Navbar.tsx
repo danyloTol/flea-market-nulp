@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { GraduationCap, LogOut, Menu, Moon, Plus, Search, Sun, UserRound, X } from 'lucide-react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { GraduationCap, Heart, Menu, Moon, Plus, Search, Sun, UserRound, X } from 'lucide-react'
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth, type AuthUser } from '../../context/AuthContext'
 import { useTheme } from '../../context/ThemeContext'
 
@@ -108,25 +108,6 @@ function AccountLink({
   )
 }
 
-function LogoutButton({
-  onClick,
-  className = '',
-}: {
-  onClick: () => void
-  className?: string
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-red-900/60 dark:hover:bg-red-950/50 dark:hover:text-red-300 ${focusRing} ${className}`}
-    >
-      <LogOut aria-hidden="true" className="size-4" />
-      Вийти
-    </button>
-  )
-}
-
 function ThemeToggleButton({ className = '' }: { className?: string }) {
   const { isDark, toggleTheme } = useTheme()
 
@@ -148,10 +129,8 @@ function ThemeToggleButton({ className = '' }: { className?: string }) {
   )
 }
 
-/** FMN-28 — Navbar reads the shared session; no separate BrowserRouter. */
 export default function Navbar() {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
+  const { user } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuId = useId()
   const navItems =
@@ -168,12 +147,6 @@ export default function Navbar() {
   }, [])
 
   const closeMenu = () => setMenuOpen(false)
-  const handleLogout = () => {
-    logout()
-    closeMenu()
-    navigate('/', { replace: true })
-  }
-
   return (
     <header className="sticky top-0 z-50 w-full shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95">
       <div className="mx-auto flex min-h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6 lg:gap-5 lg:px-8">
@@ -187,7 +160,7 @@ export default function Navbar() {
             <GraduationCap aria-hidden="true" className="size-5" strokeWidth={1.8} />
           </span>
           <span className="whitespace-nowrap text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-base">
-            FleaMarket <span className="text-[#244393] dark:text-blue-400">NULP</span>
+              FleaMarket <span className="hidden text-[#244393] min-[380px]:inline dark:text-blue-400">NULP</span>
           </span>
         </Link>
 
@@ -207,6 +180,10 @@ export default function Navbar() {
 
         <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
           <ThemeToggleButton />
+          <NavLink to="/favorites" onClick={closeMenu} aria-label="Обране" title="Обране"
+            className={`group inline-flex size-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:text-red-500 aria-[current=page]:text-red-500 dark:border-slate-700 dark:text-slate-200 ${focusRing}`}>
+            <Heart aria-hidden="true" className="size-5 group-aria-[current=page]:fill-current" />
+          </NavLink>
           <Link
             to="/create"
             onClick={closeMenu}
@@ -217,7 +194,6 @@ export default function Navbar() {
           </Link>
           <div className="hidden items-center gap-2 lg:flex">
             <AccountLink user={user} />
-            {user && <LogoutButton onClick={handleLogout} />}
           </div>
           <button
             type="button"
@@ -262,7 +238,6 @@ export default function Navbar() {
             Подати оголошення
           </Link>
           <AccountLink user={user} onNavigate={closeMenu} className="mt-1 w-full justify-start lg:hidden" />
-          {user && <LogoutButton onClick={handleLogout} className="w-full lg:hidden" />}
         </div>
       </nav>
     </header>

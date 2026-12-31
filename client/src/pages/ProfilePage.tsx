@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { ask, notify } from '../components/ui/feedback'
+import { ApiError } from '../api/http'
+import AccountSettings from '../components/AccountSettings'
+import { useEffect, useRef, useState } from 'react'
 import {
   CalendarDays,
   GraduationCap,
@@ -18,19 +21,18 @@ import {
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useTheme, type ThemePreference } from '../context/ThemeContext'
-import { changeProductStatus, deleteProfileProduct, getCurrentProfile, getOwnProducts, ProfileApiError, type CurrentProfile, type ProfileProduct } from '../api/profile'
+import { changeProductStatus, deleteProfileProduct, getCurrentProfile, getOwnProducts, type CurrentProfile, type ProfileProduct } from '../api/profile'
 
-export type StudentProfile = {
-  name: string
-  email?: string | null
-  telegram?: string | null
-  institute?: string | null
-  avatarUrl?: string | null
+type SettingsProps = {
+  student: CurrentProfile
+  token: string
+  onSaved: (profile: CurrentProfile) => void
 }
 
 export type ListingStatus = 'active' | 'sold'
 
 export type StudentListing = {
+  hiddenReason?: string | null
   id: string | number
   title: string
   price: number
@@ -40,8 +42,7 @@ export type StudentListing = {
   createdAt?: string | null
 }
 
-type ProfilePageProps = {
-  student: StudentProfile
+type ProfilePageProps = SettingsProps & {
   listings: readonly StudentListing[]
   listingsLoading: boolean
   listingsError: boolean
@@ -140,7 +141,7 @@ function ProfileValue({
   )
 }
 
-function ProfileSettingsPanel() {
+function ProfileSettingsPanel(props: SettingsProps) {
   const { theme, resolvedTheme, isDark, setTheme, toggleTheme } = useTheme()
 
   return (
@@ -151,6 +152,7 @@ function ProfileSettingsPanel() {
       className="p-5 sm:p-8"
     >
       <div className="max-w-3xl space-y-6">
+        <AccountSettings {...props} />
         <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-5 dark:border-slate-800 dark:bg-slate-800/40 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3.5">
@@ -309,16 +311,24 @@ function ListingCard({ listing, disabled, pending, onStatusChange, onDelete }: {
             </span>
           )}
         </div>
-        <Link
+        {listing.hiddenReason ? <p className="break-words text-sm text-amber-700 dark:text-amber-300">
+          Приховано модератором. Причина — {listing.hiddenReason}
+        </p> : <Link
           to={`/product/${encodeURIComponent(String(listing.id))}`}
           className="mt-auto inline-flex w-fit items-center rounded-lg text-sm font-semibold text-[#244393] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#244393] dark:text-blue-400 dark:focus-visible:outline-blue-400"
         >
           Переглянути оголошення
-        </Link>
+        </Link>}
         <div className="flex flex-wrap gap-2">
+          {!disabled && !listing.hiddenReason && (
+            <Link to={`/product/${encodeURIComponent(listing.id)}/edit`}
+              className="inline-flex min-h-10 items-center rounded-lg bg-[#244393] px-3 text-sm font-semibold text-white hover:bg-[#1c3474] dark:bg-blue-600 dark:hover:bg-blue-500">
+              Редагувати
+            </Link>
+          )}
           <button
             type="button"
-            disabled={disabled}
+            disabled={disabled || !!listing.hiddenReason}
             onClick={onStatusChange}
             className="min-h-10 cursor-pointer rounded-lg border border-slate-200 px-3 text-sm font-semibold text-[#244393] hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#244393] disabled:cursor-wait disabled:opacity-50 dark:border-slate-700 dark:text-blue-400 dark:hover:bg-slate-800 dark:focus-visible:outline-blue-400"
           >
@@ -341,6 +351,8 @@ function ListingCard({ listing, disabled, pending, onStatusChange, onDelete }: {
 
 function ProfileContent({
   student,
+  token,
+  onSaved,
   listings,
   listingsLoading,
   listingsError,
@@ -479,7 +491,7 @@ function ProfileContent({
         </div>
 
         {activeTab === 'settings' ? (
-          <ProfileSettingsPanel />
+          <ProfileSettingsPanel student={student} token={token} onSaved={onSaved} />
         ) : (
           <div
             id="profile-panel-listings"
@@ -593,6 +605,7 @@ function LoginRequired() {
 function toListing(product: ProfileProduct): StudentListing {
   return {
     id: product.id, title: product.title, price: product.price,
+    hiddenReason: product.hiddenReason,
     status: product.status === 'ACTIVE' ? 'active' : 'sold',
     imageUrl: product.images[0], location: product.location, createdAt: product.createdAt,
   }
@@ -627,7 +640,7 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
       },
       (error: unknown) => {
         if (controller.signal.aborted) return
-        if (error instanceof ProfileApiError && [401, 403, 404].includes(error.status)) onUnauthorized()
+        if (error instanceof ApiError && [401, 403, 404].includes(error.status)) onUnauthorized()
         else setProfileResult({ retry: retryProfile, error: true })
       },
     )
@@ -648,7 +661,7 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
       },
       (error: unknown) => {
         if (controller.signal.aborted) return
-        if (error instanceof ProfileApiError && [401, 403].includes(error.status)) onUnauthorized()
+        if (error instanceof ApiError && [401, 403].includes(error.status)) onUnauthorized()
         else setListingsResult({ retry: retryListings, error: true })
       },
     )
@@ -659,7 +672,7 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
 
   const performAction = async (listing: StudentListing, remove: boolean) => {
     if (mutation.current || !profile) return
-    if (remove && !window.confirm(`Видалити оголошення «${listing.title}»? Цю дію неможливо скасувати.`)) return
+    if (remove && !(await ask(`Видалити оголошення «${listing.title}»? Цю дію неможливо скасувати.`, 'Видалити'))) return
     const controller = new AbortController()
     mutation.current = controller
     setBusyId(listing.id)
@@ -668,6 +681,7 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
       const id = String(listing.id)
       if (remove) {
         await deleteProfileProduct(token, id, controller.signal)
+        if (!controller.signal.aborted) notify('Оголошення видалено')
         if (!controller.signal.aborted) {
           setListingsResult((previous) => previous && 'products' in previous
             ? { ...previous, products: previous.products.filter((product) => product.id !== id) } : previous)
@@ -681,12 +695,11 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
       }
     } catch (error) {
       if (controller.signal.aborted) return
-      if (error instanceof ProfileApiError && error.status === 401) onUnauthorized()
+      if (error instanceof ApiError && error.status === 401) onUnauthorized()
       else {
-        setActionError(error instanceof ProfileApiError ? error.message : 'Не вдалося виконати дію. Спробуйте ще раз.')
-        // A 403 can mean either lost ownership or an expired JWT. Check /me
-        // rather than treating a forbidden operation as a successful mutation.
-        if (error instanceof ProfileApiError && error.status === 403) setRetryProfile((value) => value + 1)
+        setActionError(error instanceof ApiError ? error.message : 'Не вдалося виконати дію. Спробуйте ще раз.')
+        // Recheck the profile because a 403 can indicate either a ban or lost ownership.
+        if (error instanceof ApiError && error.status === 403) setRetryProfile((value) => value + 1)
       }
     } finally {
       if (!controller.signal.aborted) {
@@ -720,6 +733,11 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
   return (
     <ProfileContent
       student={profile}
+      token={token}
+      onSaved={updated => {
+        setProfileResult({ retry: retryProfile, profile: updated })
+        onProfileLoaded(updated)
+      }}
       listings={currentListings && 'products' in currentListings ? currentListings.products.map(toListing) : []}
       listingsLoading={!currentListings}
       listingsError={!!currentListings && 'error' in currentListings}
@@ -733,18 +751,8 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
 }
 
 export default function ProfilePage() {
-  const { token, logout, signIn } = useAuth()
-  const updateUser = useCallback((profile: CurrentProfile) => {
-    if (!token) return
-    try {
-      signIn(token, {
-        id: profile.id,
-        name: profile.name,
-        ...(profile.role ? { role: profile.role } : {}),
-      })
-    } catch { /* Profile data remains available if its cache cannot be saved. */ }
-  }, [token, signIn])
+  const { token, forgetSession, updateUser } = useAuth()
   return token
-    ? <AuthenticatedProfile key={token} token={token} onUnauthorized={logout} onProfileLoaded={updateUser} />
+    ? <AuthenticatedProfile key={token} token={token} onUnauthorized={forgetSession} onProfileLoaded={updateUser} />
     : <LoginRequired />
 }

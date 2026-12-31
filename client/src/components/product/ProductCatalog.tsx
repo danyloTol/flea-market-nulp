@@ -1,6 +1,10 @@
+import { ApiError } from '../../api/http'
+import { useFavorites } from '../../hooks/useFavorites'
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { MapPin, Heart, ImageOff, LoaderCircle } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import ListingCard from './ListingCard'
+import Pagination from './Pagination'
+import { LoaderCircle } from 'lucide-react'
 import { FilterSidebar } from '../ui/FilterSidebar'
 import { type FilterState } from '../../types/filters'
 import {
@@ -12,46 +16,40 @@ import {
 } from '../../api/products'
 
 type CatalogResult =
-  | { key: string; status: 'error' }
+  | { key: string; status: 'error'; message: string }
   | { key: string; status: 'success'; response: ProductsResponse }
 
 interface OptionsResult {
   retry: number
   options: CatalogOptions | null
-  error: boolean
+  error: string | null
 }
 
-const dateFormatter = new Intl.DateTimeFormat('uk-UA', {
-  day: 'numeric', month: 'short', year: 'numeric',
-})
-
-function CatalogImage({ url, title }: { url?: string | null; title: string }) {
-  const [failed, setFailed] = useState(false)
-  if (!url || failed) {
-    return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-slate-100 px-3 text-center text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-        <ImageOff aria-hidden="true" className="size-8" />
-        <span className="text-xs">Фото відсутнє</span>
-      </div>
-    )
-  }
-  return <img src={url} alt={title} loading="lazy" onError={() => setFailed(true)}
-    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+function catalogMessage(error: unknown) {
+  return error instanceof ApiError ? error.message : 'Перевірте з’єднання та спробуйте ще раз.'
 }
 
 export default function ProductCatalog({ title }: { title: string }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const filters: FilterState = {
+    condition: searchParams.get('condition') || '',
     category: searchParams.get('categoryId') || 'all',
     location: searchParams.get('location') || 'all',
     priceFrom: searchParams.get('minPrice') || '',
     priceTo: searchParams.get('maxPrice') || '',
     onlyFree: searchParams.get('onlyFree') === 'true',
   }
+  const reversed = !filters.onlyFree && !!filters.priceFrom && !!filters.priceTo &&
+    Number(filters.priceFrom) > Number(filters.priceTo)
   const requestedPage = Number(searchParams.get('page'))
+  const sortBy = searchParams.get('sortBy') === 'price' ? 'price' : 'createdAt'
+  const order = searchParams.get('order') === 'asc' ? 'asc' : 'desc'
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1
   const query = createProductsQuery({
+    sortBy: sortBy === 'price' ? sortBy : undefined,
+    order: order === 'asc' ? order : undefined,
     search: searchParams.get('q')?.trim(),
+    condition: filters.condition,
     categoryId: filters.category === 'all' ? undefined : filters.category,
     location: filters.location === 'all' ? undefined : filters.location,
     minPrice: filters.onlyFree ? '0' : filters.priceFrom,
@@ -62,13 +60,14 @@ export default function ProductCatalog({ title }: { title: string }) {
   const [result, setResult] = useState<CatalogResult | null>(null)
   const [optionsResult, setOptionsResult] = useState<OptionsResult | null>(null)
   const [retry, setRetry] = useState(0)
-  const [favorites, setFavorites] = useState<string[]>([])
+  const favorites = useFavorites()
   const requestKey = `${retry}:${query}`
   const options = optionsResult?.retry === retry ? optionsResult.options : null
   const optionsError = optionsResult?.retry === retry && optionsResult.error
 
   useEffect(() => {
     const controller = new AbortController()
+    if (reversed) return
     getProducts(query, controller.signal).then(
       (response) => {
         if (controller.signal.aborted) return
@@ -83,23 +82,23 @@ export default function ProductCatalog({ title }: { title: string }) {
         }
         setResult({ key: requestKey, status: 'success', response })
       },
-      () => {
-        if (!controller.signal.aborted) setResult({ key: requestKey, status: 'error' })
+      (error: unknown) => {
+        if (!controller.signal.aborted) setResult({ key: requestKey, status: 'error', message: catalogMessage(error) })
       },
     )
     return () => controller.abort()
-  }, [query, requestKey, page, setSearchParams])
+  }, [query, requestKey, page, setSearchParams, reversed])
 
   useEffect(() => {
     const controller = new AbortController()
     getCatalogOptions(controller.signal).then(
       (nextOptions) => {
         if (!controller.signal.aborted) {
-          setOptionsResult({ retry, options: nextOptions, error: false })
+          setOptionsResult({ retry, options: nextOptions, error: null })
         }
       },
-      () => {
-        if (!controller.signal.aborted) setOptionsResult({ retry, options: null, error: true })
+      (error: unknown) => {
+        if (!controller.signal.aborted) setOptionsResult({ retry, options: null, error: catalogMessage(error) })
       },
     )
     return () => controller.abort()
@@ -108,6 +107,7 @@ export default function ProductCatalog({ title }: { title: string }) {
   const changeFilters = (nextFilters: FilterState) => {
     const next = new URLSearchParams(searchParams)
     const values = {
+      condition: nextFilters.condition,
       categoryId: nextFilters.category === 'all' ? '' : nextFilters.category,
       location: nextFilters.location === 'all' ? '' : nextFilters.location,
       minPrice: nextFilters.priceFrom,
@@ -128,47 +128,106 @@ export default function ProductCatalog({ title }: { title: string }) {
     setSearchParams(next)
   }
 
-  const toggleFavorite = (id: string) => {
-    setFavorites((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    )
-  }
+  const [slowKey, setSlowKey] = useState<string | null>(null)
+  useEffect(() => {
+    if (reversed || result?.key === requestKey) return
+    const timer = window.setTimeout(() => setSlowKey(requestKey), 6000)
+    return () => window.clearTimeout(timer)
+  }, [requestKey, result, reversed])
 
   const isCurrentResult = result?.key === requestKey
-  const hasError = optionsError || (isCurrentResult && result.status === 'error')
-  const isLoading = !isCurrentResult || !options
+  const errorMessage = isCurrentResult && result.status === 'error' ? result.message : null
+  const hasError = Boolean(errorMessage)
+  const isLoading = !reversed && !isCurrentResult
   const response = isCurrentResult && result.status === 'success' ? result.response : null
   const products = response?.data ?? []
   const pagination = response?.pagination
+  const labels: Record<string, string> = {
+    q: 'Пошук: ' + searchParams.get('q'),
+    categoryId: options?.categories.find(c => c.id === filters.category)?.label ?? 'Категорія',
+    location: filters.location,
+    condition: filters.condition === 'NEW' ? 'Новий' : 'Вживаний',
+    onlyFree: 'Безкоштовні',
+    minPrice: 'Від ' + filters.priceFrom + ' грн',
+    maxPrice: 'До ' + filters.priceTo + ' грн',
+  }
+  const active = Object.keys(labels).filter(k => k === 'onlyFree' ? filters.onlyFree : searchParams.get(k))
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       <div className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
-        {/* Бічна панель фільтрації */}
         <FilterSidebar
+          total={pagination?.total}
           filters={filters}
           onChange={changeFilters}
           categories={options?.categories ?? [{ id: 'all', label: 'Усі категорії' }]}
           locations={options?.locations ?? [{ id: 'all', label: 'Будь-який корпус або гуртожиток' }]}
         />
 
-        {/* Сітка товарів */}
         <section className="min-w-0 flex-1" aria-busy={!hasError && isLoading}>
-          <div className="mb-6">
+          {!!active.length && <div className="mb-4 flex flex-wrap gap-2">
+            {active.map(k => <button key={k} className="max-w-full rounded-full bg-blue-50 px-3 py-2 text-sm break-all text-blue-800 dark:bg-blue-950 dark:text-blue-200"
+              onClick={() => {
+                const next = new URLSearchParams(searchParams)
+                next.delete(k)
+                next.delete('page')
+                setSearchParams(next)
+              }}>{labels[k]} ×</button>)}
+            <button className="text-sm underline" onClick={() => setSearchParams({})}>Очистити все</button>
+          </div>}
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
             <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-slate-100">
               {title}
             </h1>
-            {!isLoading && !hasError && pagination && (
+            {!reversed && !isLoading && !hasError && pagination && (
               <p className="mt-1 text-sm text-gray-500 dark:text-slate-400" role="status">
                 Знайдено оголошень: {pagination.total}
               </p>
             )}
+            </div>
+            <select aria-label="Сортування" value={sortBy + '-' + order}
+              className="min-h-11 max-w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              onChange={event => {
+                const [field, direction] = event.target.value.split('-')
+                const next = new URLSearchParams(searchParams)
+                next.delete('page')
+                if (field === 'price') next.set('sortBy', field)
+                else next.delete('sortBy')
+                if (direction === 'asc') next.set('order', direction)
+                else next.delete('order')
+                setSearchParams(next)
+              }}>
+              <option value="createdAt-desc">Спочатку новіші</option>
+              <option value="createdAt-asc">Спочатку старіші</option>
+              <option value="price-asc">Спочатку дешевші</option>
+              <option value="price-desc">Спочатку дорожчі</option>
+            </select>
           </div>
 
-          {hasError ? (
+          {favorites.error && (
+            <p role="alert" className="mb-4 text-sm text-red-700 dark:text-red-300">
+              {favorites.error}{' '}
+              {favorites.reload && <button type="button" className="underline" onClick={favorites.reload}>Повторити</button>}
+            </p>
+          )}
+          {optionsError && !hasError && (
+            <p role="status" className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+              Фільтри тимчасово недоступні.{' '}
+              <button type="button" className="underline" onClick={() => setRetry(value => value + 1)}>Повторити</button>
+            </p>
+          )}
+          {reversed ? (
+            <div role="alert" className="rounded-xl border border-amber-400 p-5">
+              Мінімальна ціна перевищує максимальну.{' '}
+              <button type="button" className="font-medium underline" onClick={() => changeFilters({
+                ...filters, priceFrom: filters.priceTo, priceTo: filters.priceFrom,
+              })}>Поміняти місцями</button>
+            </div>
+          ) : hasError ? (
             <div role="alert" className="rounded-2xl border border-gray-200 bg-white px-4 py-10 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-12">
               <p className="text-base font-medium text-gray-900 dark:text-slate-100">Не вдалося завантажити каталог</p>
-              <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">Перевір з’єднання та спробуй ще раз.</p>
+              <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{errorMessage}</p>
               <button
                 type="button"
                 onClick={() => setRetry((value) => value + 1)}
@@ -180,7 +239,7 @@ export default function ProductCatalog({ title }: { title: string }) {
           ) : isLoading ? (
             <div role="status" className="flex items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-10 text-sm text-gray-500 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 sm:p-12">
               <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin motion-reduce:animate-none" />
-              Завантаження оголошень…
+              {slowKey === requestKey ? 'Сервер відповідає довше, ніж зазвичай. Після перерви запуск може тривати близько хвилини.' : 'Завантаження оголошень…'}
             </div>
           ) : products.length === 0 ? (
             <div role="status" className="rounded-2xl border border-gray-200 bg-white px-4 py-10 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-12">
@@ -192,97 +251,16 @@ export default function ProductCatalog({ title }: { title: string }) {
               </p>
             </div>
           ) : (
-            <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {products.map((product) => {
-                const isFav = favorites.includes(product.id)
-                const publishedAt = new Date(product.createdAt)
-                const hasValidDate = !Number.isNaN(publishedAt.getTime())
-
-                return (
-                  <article
-                    key={product.id}
-                    className="group min-w-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs transition-all hover:border-gray-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
-                  >
-                    <div className="relative aspect-4/3 overflow-hidden bg-gray-100 dark:bg-slate-800">
-                      <Link to={`/product/${product.id}`}>
-                        <CatalogImage url={product.images[0]} title={product.title} />
-                      </Link>
-
-                      <button
-                        type="button"
-                        onClick={() => toggleFavorite(product.id)}
-                        aria-label={isFav ? 'Видалити з обраного' : 'Додати в обране'}
-                        aria-pressed={isFav}
-                        className="absolute top-3 right-3 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/85 text-gray-700 shadow-xs backdrop-blur-xs transition-colors hover:bg-white dark:bg-slate-900/85 dark:text-slate-200 dark:hover:bg-slate-900"
-                      >
-                        <Heart
-                          className={`h-4 w-4 ${
-                            isFav ? 'fill-red-500 text-red-500' : 'text-gray-700 dark:text-slate-200'
-                          }`}
-                        />
-                      </button>
-
-                      {product.price === 0 && (
-                        <span className="absolute bottom-3 left-3 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white shadow-xs">
-                          Віддам безкоштовно
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="p-4">
-                      <span className="text-xs font-medium text-gray-500 dark:text-slate-400">
-                        {product.category.name}
-                      </span>
-
-                      <Link to={`/product/${product.id}`}>
-                        <h2 className="mt-1 line-clamp-2 min-w-0 break-words [overflow-wrap:anywhere] text-base font-semibold text-gray-900 transition-colors group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400">
-                          {product.title}
-                        </h2>
-                      </Link>
-
-                      <p className="mt-2 text-lg font-bold text-gray-900 dark:text-slate-100">
-                        {product.price === 0
-                          ? 'Безкоштовно'
-                          : `${product.price} ₴`}
-                      </p>
-
-                      <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-slate-800 dark:text-slate-400">
-                        <span className="inline-flex min-w-0 items-center gap-1" title={product.location}>
-                          <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400 dark:text-slate-500" />
-                          <span className="min-w-0 [overflow-wrap:anywhere]">{product.location}</span>
-                        </span>
-                        {hasValidDate && (
-                          <time dateTime={product.createdAt} className="shrink-0">{dateFormatter.format(publishedAt)}</time>
-                        )}
-                      </div>
-                    </div>
-                  </article>
-                )
-              })}
+            <div className="grid min-w-0 grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+              {products.map(product => (
+                <ListingCard key={product.id} product={product} isFav={favorites.has(product.id)}
+                  disabled={favorites.disabled(product.id)} onToggle={() => void favorites.toggle(product.id)} />
+              ))}
             </div>
           )}
-          {!isLoading && !hasError && pagination && pagination.totalPages > 1 && (
-            <nav aria-label="Сторінки каталогу" className="mt-6 flex flex-wrap items-center justify-center gap-4 text-sm">
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => changePage(page - 1)}
-                className="cursor-pointer rounded-xl border border-gray-200 bg-white px-4 py-2 font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                Попередня
-              </button>
-              <span aria-live="polite" className="text-gray-500 dark:text-slate-400">
-                Сторінка {pagination.page} з {pagination.totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={page >= pagination.totalPages}
-                onClick={() => changePage(page + 1)}
-                className="cursor-pointer rounded-xl border border-gray-200 bg-white px-4 py-2 font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                Наступна
-              </button>
-            </nav>
+          {!reversed && !isLoading && !hasError && pagination && pagination.totalPages > 1 && (
+            <Pagination page={pagination.page} totalPages={pagination.totalPages}
+              changePage={changePage} label="Сторінки каталогу" />
           )}
         </section>
       </div>

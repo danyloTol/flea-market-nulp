@@ -1,3 +1,6 @@
+import { readJson, invalidResponse } from '../api/http';
+import { submitCredentials } from '../api/session';
+import { newPasswordError } from '../utils/password';
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -23,13 +26,12 @@ interface FormErrors {
 
 interface AuthApiResponse {
   token?: string;
-  accessToken?: string;
   message?: string;
   user?: {
     id?: string;
     name?: string;
     email?: string;
-    avatarUrl?: string;
+    avatarUrl?: string | null;
     role?: 'USER' | 'MODERATOR';
   };
 }
@@ -49,8 +51,11 @@ export default function AuthPage() {
   const { signIn, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  // FMN-41: дозволяємо повернення лише на відомий внутрішній маршрут.
-  const redirectAfterLogin = searchParams.get('next') === '/create' ? '/create' : '/';
+  // Allow only known internal destinations after sign-in.
+  const next = searchParams.get('next') ?? '/';
+  const allowedNext = ['/create', '/', '/catalog', '/favorites'].includes(next.split('?')[0])
+    || /^\/product\/[\w-]+(?:\/edit)?$/.test(next);
+  const redirectAfterLogin = allowedNext ? next : '/';
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -85,8 +90,9 @@ export default function AuthPage() {
 
     if (!password) {
       nextErrors.password = 'Введіть пароль';
-    } else if (password.length < 6) {
-      nextErrors.password = 'Пароль має містити щонайменше 6 символів';
+    } else if (mode === 'register') {
+      const error = newPasswordError(password);
+      if (error) nextErrors.password = error;
     }
 
     if (mode === 'register') {
@@ -101,29 +107,6 @@ export default function AuthPage() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleFallbackAuth = (): { token: string; userName: string } => {
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (mode === 'login' && password === 'wrong') {
-      throw new Error('Невірний пароль');
-    }
-
-    if (mode === 'register' && normalizedEmail === 'taken@lpnu.ua') {
-      throw new Error('Email вже зайнятий');
-    }
-
-    const fallbackName =
-      mode === 'register'
-        ? name.trim()
-        : normalizedEmail.split('@')[0] || 'Студент НУЛП';
-
-    const mockJwt = `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.${btoa(
-      unescape(encodeURIComponent(JSON.stringify({ email: normalizedEmail, exp: Date.now() + 86400000 }))),
-    )}.fmn_signature`;
-
-    return { token: mockJwt, userName: fallbackName };
-  };
-
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setServerError(null);
@@ -133,82 +116,20 @@ export default function AuthPage() {
     setIsSubmitting(true);
 
     try {
-      const endpoint =
-        mode === 'login' ? '/api/auth/login' : '/api/auth/register';
-
-      const payload =
-        mode === 'login'
-          ? { email: email.trim(), password }
-          : { name: name.trim(), email: email.trim(), password };
-
-      let token = '';
-      let userName = '';
-      let avatarUrl: string | undefined;
-
-      let userId: string | undefined;
-      let userRole: 'USER' | 'MODERATOR' | undefined;
-
-      try {
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-
-        const contentType = response.headers.get('content-type') ?? '';
-
-        if (contentType.includes('application/json')) {
-          const data: AuthApiResponse = await response.json();
-
-          if (!response.ok) {
-            if (response.status === 401) {
-              throw new Error(data.message || 'Невірний email або пароль');
-            }
-            if (response.status === 409) {
-              throw new Error(data.message || 'Email вже зайнятий');
-            }
-            throw new Error(data.message || 'Помилка авторизації. Спробуйте ще раз.');
-          }
-
-          token = data.token || data.accessToken || '';
-          userName =
-            data.user?.name ||
-            (mode === 'register' ? name.trim() : email.trim().split('@')[0]);
-          avatarUrl = data.user?.avatarUrl;
-          userId = data.user?.id;
-          userRole = data.user?.role;
-        } else {
-          // Якщо бекенд ще не підключений і Vite повернув HTML або 404
-          const fallback = handleFallbackAuth();
-          token = fallback.token;
-          userName = fallback.userName;
-        }
-      } catch (networkOrServerError) {
-        // Якщо це бізнес-помилка від бекенду — прокидаємо її далі
-        if (
-          networkOrServerError instanceof Error &&
-          networkOrServerError.message !== 'Failed to fetch'
-        ) {
-          throw networkOrServerError;
-        }
-
-        // Якщо сервер недоступний локально — використовуємо локальну сесію
-        const fallback = handleFallbackAuth();
-        token = fallback.token;
-        userName = fallback.userName;
+      const payload = mode === 'login'
+        ? { email: email.trim(), password }
+        : { name: name.trim(), email: email.trim(), password };
+      const response = await submitCredentials(mode, payload);
+      const data = await readJson<AuthApiResponse>(response);
+      if (typeof data.token !== 'string' || !data.token || !data.user?.id || !data.user.name) {
+        throw invalidResponse('Не вдалося підтвердити вхід. Спробуйте ще раз.');
       }
-
-      if (!token) {
-        throw new Error('Сервер не повернув токен доступу');
-      }
-
-      signIn(token, {
-        ...(userId ? { id: userId } : {}),
-        name: userName,
-        ...(avatarUrl ? { avatarUrl } : {}),
-        ...(userRole ? { role: userRole } : {}),
+      signIn(data.token, {
+        id: data.user.id,
+        name: data.user.name,
+        avatarUrl: data.user.avatarUrl,
+        role: data.user.role,
       });
-      navigate(redirectAfterLogin, { replace: true });
     } catch (err) {
       const message =
         err instanceof Error
@@ -247,7 +168,6 @@ export default function AuthPage() {
 
       <div className="mt-7 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-7 px-6 shadow-xs border border-slate-200 rounded-2xl sm:px-8 dark:bg-slate-900 dark:border-slate-800">
-          {/* Перемикач Вхід / Реєстрація */}
           <div
             className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl mb-6 dark:bg-slate-800"
             role="tablist"
@@ -281,7 +201,6 @@ export default function AuthPage() {
             </button>
           </div>
 
-          {/* Загальне повідомлення про помилку */}
           {serverError && (
             <div
               role="alert"
@@ -293,7 +212,6 @@ export default function AuthPage() {
           )}
 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
-            {/* Поле Ім'я (тільки для реєстрації) */}
             {mode === 'register' && (
               <div>
                 <label
@@ -327,7 +245,6 @@ export default function AuthPage() {
               </div>
             )}
 
-            {/* Поле Email */}
             <div>
               <label
                 htmlFor="auth-email"
@@ -359,7 +276,6 @@ export default function AuthPage() {
               )}
             </div>
 
-            {/* Поле Пароль */}
             <div>
               <label
                 htmlFor="auth-password"
@@ -373,7 +289,7 @@ export default function AuthPage() {
                   id="auth-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  placeholder="Мінімум 6 символів"
+                  placeholder={mode === 'register' ? 'Мінімум 8 символів' : 'Введіть пароль'}
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
@@ -403,9 +319,13 @@ export default function AuthPage() {
               {errors.password && (
                 <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.password}</p>
               )}
+              {mode === 'login' && (
+                <Link to="/forgot-password" className="mt-2 block text-right text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">
+                  Забули пароль?
+                </Link>
+              )}
             </div>
 
-            {/* Підтвердження пароля (тільки для реєстрації) */}
             {mode === 'register' && (
               <div>
                 <label
@@ -446,7 +366,6 @@ export default function AuthPage() {
               </div>
             )}
 
-            {/* Кнопка відправки */}
             <button
               type="submit"
               disabled={isSubmitting}
@@ -463,7 +382,6 @@ export default function AuthPage() {
             </button>
           </form>
 
-          {/* Нижнє посилання перемикання */}
           <div className="mt-6 pt-5 border-t border-slate-100 text-center text-sm text-slate-600 dark:border-slate-800 dark:text-slate-400">
             {mode === 'login' ? (
               <>
