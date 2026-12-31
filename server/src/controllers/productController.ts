@@ -41,6 +41,12 @@ async function listProducts(req: Request, res: Response, where: Prisma.ProductWh
       return;
     }
 
+    const condition = req.query.condition;
+    if (condition === 'NEW' || condition === 'USED') where.condition = condition;
+    else if (condition !== undefined) {
+      res.status(400).json({ message: 'Некоректний стан товару.' });
+      return;
+    }
     if (typeof search === 'string' && search.trim() !== '') {
       where.OR = [
         { title: { contains: search.trim(), mode: 'insensitive' } },
@@ -53,7 +59,7 @@ async function listProducts(req: Request, res: Response, where: Prisma.ProductWh
     }
 
     if (typeof location === 'string' && location.trim() !== '') {
-      where.location = { contains: location.trim(), mode: 'insensitive' };
+      where.location = location.trim();
     }
 
     if (minPrice !== undefined || maxPrice !== undefined) {
@@ -210,8 +216,8 @@ type ListingFields = {
 };
 
 function listingFields(body: unknown, res: Response, partial: false): Promise<ListingFields | undefined>;
-function listingFields(body: unknown, res: Response, partial: true): Promise<Partial<ListingFields> | undefined>;
-async function listingFields(body: unknown, res: Response, partial: boolean) {
+function listingFields(body: unknown, res: Response, partial: true, previousLocation: string): Promise<Partial<ListingFields> | undefined>;
+async function listingFields(body: unknown, res: Response, partial: boolean, previousLocation?: string) {
   const invalid = (message: string) => {
     res.status(400).json({ message });
     return undefined;
@@ -243,6 +249,9 @@ async function listingFields(body: unknown, res: Response, partial: boolean) {
   }
   if (!partial || fields.includes('location')) {
     if (typeof location !== 'string' || !location.trim()) return invalid('Вкажіть локацію');
+    if (location.trim() !== previousLocation && !await prisma.location.findUnique({ where: { name: location.trim() } })) {
+      return invalid('Оберіть місце з довідника');
+    }
     data.location = location.trim();
   }
   if (!partial || fields.includes('price')) {
@@ -279,7 +288,7 @@ export const editProduct = async (req: AuthRequest, res: Response): Promise<void
     return;
   }
   try {
-    const existing = await prisma.product.findUnique({ where: { id, hiddenReason: null }, select: { userId: true, images: true } });
+    const existing = await prisma.product.findUnique({ where: { id, hiddenReason: null }, select: { userId: true, images: true, location: true } });
     if (!existing) {
       res.status(404).json({ message: 'Товар не знайдено' });
       return;
@@ -288,7 +297,7 @@ export const editProduct = async (req: AuthRequest, res: Response): Promise<void
       res.status(403).json({ message: 'Ви можете редагувати лише власні оголошення' });
       return;
     }
-    const data = await listingFields(req.body, res, true);
+    const data = await listingFields(req.body, res, true, existing.location);
     if (!data) return;
     const product = await prisma.$transaction(async tx => {
       const updated = await tx.product.update({

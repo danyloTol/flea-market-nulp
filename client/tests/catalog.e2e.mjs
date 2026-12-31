@@ -178,7 +178,8 @@ async function respond(event) {
   const student = { id: 'student-id', name: 'Тестовий студент', email: 'student@example.org',
     telegram: null, institute: 'ІКНІ', role: browserRole }
   if (url.pathname.endsWith('/auth/me')) return fulfill({ ...student, id: account, ...profileChanges })
-  if (url.pathname.endsWith('/categories')) return fulfill({ data: categories })
+  if (url.pathname.endsWith('/categories') && mode === 'options-error') return fulfill({}, 500)
+  if (url.pathname.endsWith('/categories')) return fulfill({ data: categories, locations: [{ name: 'Головний корпус', kind: 'campus' }], legacy: ['Гуртожиток №11'] })
   if (url.pathname.endsWith('/moderation/users')) return fulfill({ users: [{ ...student,
     bannedAt: null, createdAt: '2026-12-01T12:00:00.000Z', _count: { products: 0 } }] })
   if (/\/products\/[^/]+$/.test(url.pathname) && !url.pathname.endsWith('/mine')) {
@@ -190,7 +191,7 @@ async function respond(event) {
   }
   requests.push(Object.fromEntries(query))
   if (mode === 'offline') return send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'InternetDisconnected' })
-  const fail = mode === 'error' || (mode === 'options-error' && query.get('limit') === '50')
+  const fail = mode === 'error'
   if (query.get('search') === 'повільний') await delay(400)
   const filtered = products.filter((p) =>
     (!query.has('search') || `${p.title} ${p.description}`.toLowerCase().includes(query.get('search').toLowerCase())) &&
@@ -252,12 +253,12 @@ try {
   })
   await test('Navbar catalog navigation keeps home distinct and uses client routing', async () => {
     await navigate('/')
-    assert.equal(await evaluate('document.querySelector("h1").textContent.trim()'), 'Свіжі оголошення')
+    assert.equal(await evaluate('document.querySelector("h1").textContent.trim()'), 'Те, що треба.Від тих, хто поруч.')
     await evaluate(`window.routingMarker = true; document.querySelector('a[href="/catalog"]').click()`)
     await loaded()
     assert.equal(await evaluate('window.routingMarker'), true)
     assert.equal(await evaluate('document.querySelector("h1").textContent.trim()'), 'Каталог оголошень')
-    assert.equal(await evaluate('document.querySelectorAll("input[type=radio]").length'), 4)
+    assert.equal(await evaluate('document.querySelectorAll("aside input[type=radio]").length'), 4)
     assert(await evaluate('[...document.querySelector("#location-select").options].some(o => o.value === "Гуртожиток №11")'))
   })
   await test('pagination uses server totals, boundaries and browser history', async () => {
@@ -396,7 +397,7 @@ try {
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
     assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'))
     await evaluate('[...document.querySelectorAll("button")].find(b => b.textContent.includes("Фільтри товарів")).click()')
-    assert(await evaluate('document.querySelector("input[type=radio]").checkVisibility()'))
+    assert(await evaluate('document.querySelector("dialog[open] input[type=radio]").checkVisibility()'))
   })
   await test('login, profile, create, moderation and unknown routes keep anonymous access rules', async () => {
     for (const [path, heading] of [['/login', 'З поверненням!'], ['/profile', 'Особистий профіль'],

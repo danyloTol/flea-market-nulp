@@ -1,3 +1,4 @@
+import { ask, notify } from '../components/ui/feedback'
 import { ApiError } from '../api/http'
 import AccountSettings from '../components/AccountSettings'
 import { useEffect, useRef, useState } from 'react'
@@ -671,7 +672,7 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
 
   const performAction = async (listing: StudentListing, remove: boolean) => {
     if (mutation.current || !profile) return
-    if (remove && !window.confirm(`Видалити оголошення «${listing.title}»? Цю дію неможливо скасувати.`)) return
+    if (remove && !(await ask(`Видалити оголошення «${listing.title}»? Цю дію неможливо скасувати.`, 'Видалити'))) return
     const controller = new AbortController()
     mutation.current = controller
     setBusyId(listing.id)
@@ -680,6 +681,7 @@ function AuthenticatedProfile({ token, onUnauthorized, onProfileLoaded }: {
       const id = String(listing.id)
       if (remove) {
         await deleteProfileProduct(token, id, controller.signal)
+        if (!controller.signal.aborted) notify('Оголошення видалено')
         if (!controller.signal.aborted) {
           setListingsResult((previous) => previous && 'products' in previous
             ? { ...previous, products: previous.products.filter((product) => product.id !== id) } : previous)

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { GraduationCap, Heart, LogOut, Menu, Moon, Plus, Search, Sun, UserRound, X } from 'lucide-react'
+import { GraduationCap, Heart, Menu, Moon, Plus, Search, Sun, UserRound, X } from 'lucide-react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth, type AuthUser } from '../../context/AuthContext'
 import { useTheme } from '../../context/ThemeContext'
@@ -108,25 +108,6 @@ function AccountLink({
   )
 }
 
-function LogoutButton({
-  onClick,
-  className = '',
-}: {
-  onClick: () => void
-  className?: string
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-red-900/60 dark:hover:bg-red-950/50 dark:hover:text-red-300 ${focusRing} ${className}`}
-    >
-      <LogOut aria-hidden="true" className="size-4" />
-      Вийти
-    </button>
-  )
-}
-
 function ThemeToggleButton({ className = '' }: { className?: string }) {
   const { isDark, toggleTheme } = useTheme()
 
@@ -149,8 +130,7 @@ function ThemeToggleButton({ className = '' }: { className?: string }) {
 }
 
 export default function Navbar() {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
+  const { user } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuId = useId()
   const navItems =
@@ -167,17 +147,6 @@ export default function Navbar() {
   }, [])
 
   const closeMenu = () => setMenuOpen(false)
-  const handleLogout = async () => {
-    try {
-      await logout()
-    } catch {
-      window.alert('Не вдалося вийти з акаунта. Перевірте з’єднання та повторіть спробу.')
-      return
-    }
-    closeMenu()
-    navigate('/', { replace: true })
-  }
-
   return (
     <header className="sticky top-0 z-50 w-full shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95">
       <div className="mx-auto flex min-h-16 w-full max-w-7xl items-center gap-3 px-4 sm:px-6 lg:gap-5 lg:px-8">
@@ -225,7 +194,6 @@ export default function Navbar() {
           </Link>
           <div className="hidden items-center gap-2 lg:flex">
             <AccountLink user={user} />
-            {user && <LogoutButton onClick={handleLogout} />}
           </div>
           <button
             type="button"
@@ -270,7 +238,6 @@ export default function Navbar() {
             Подати оголошення
           </Link>
           <AccountLink user={user} onNavigate={closeMenu} className="mt-1 w-full justify-start lg:hidden" />
-          {user && <LogoutButton onClick={handleLogout} className="w-full lg:hidden" />}
         </div>
       </nav>
     </header>

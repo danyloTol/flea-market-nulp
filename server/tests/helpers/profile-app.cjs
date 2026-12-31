@@ -52,6 +52,7 @@ async function createProfileApp(count = 4) {
       checkFailure('me')
       return users.find((user) => user.id === where.id) ?? null
     } },
+    location: { findUnique: ({where}) => where },
     category: { findUnique: async ({ where }) => where.id === 'category' ? { id: where.id } : null },
     product: {
       findFirst: async ({ where, include }) => {

@@ -2,6 +2,11 @@ import type { Request, Response } from 'express';
 import prisma from '../prisma';
 
 export async function getSeller(req: Request, res: Response) {
+  const sort = req.query.sort ?? 'newest';
+  if (sort !== 'newest' && sort !== 'asc' && sort !== 'desc') {
+    res.status(400).json({ message: 'Некоректне сортування' });
+    return;
+  }
   const limit = 12;
   const page = Number(req.query.page ?? 1);
   const id = req.params.id;
@@ -17,7 +22,7 @@ export async function getSeller(req: Request, res: Response) {
         id: true, name: true, avatarUrl: true, institute: true, createdAt: true,
         _count: { select: { products: { where } } },
         products: {
-          where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          where, orderBy: [...(sort === 'newest' ? [] : [{ price: sort as 'asc' | 'desc' }]), { createdAt: 'desc' }, { id: 'desc' }],
           skip: (page - 1) * limit, take: limit,
           include: { category: true },
         },

@@ -50,7 +50,7 @@ function demoProducts(categories: { id: string; slug: string }[]) {
     dorm: categories.find((c) => c.slug === 'dorm')!.id,
     electronics: categories.find((c) => c.slug === 'electronics')!.id,
     clothing: categories.find((c) => c.slug === 'clothing')!.id,
-    free: categories.find((c) => c.slug === 'free')!.id,
+    other: categories.find((c) => c.slug === 'other')!.id,
   };
 
   return [
@@ -133,7 +133,7 @@ function demoProducts(categories: { id: string; slug: string }[]) {
       price: 0,
       images: ['https://images.unsplash.com/photo-1517842645767-c639042777db?auto=format&fit=crop&w=800&q=80'],
       location: '5-й корпус або ГУК',
-      categoryId: catMap.free,
+      categoryId: catMap.other,
     },
     {
       id: 'fc157f36-eb72-41fb-999a-dcba580a421a',

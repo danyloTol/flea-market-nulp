@@ -1,4 +1,5 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { useLayoutEffect, useRef } from 'react'
+import { BrowserRouter, Route, Routes, Link, useLocation, useNavigationType } from 'react-router-dom'
 import { AuthProvider } from './context/AuthProvider'
 import { ThemeProvider } from './context/ThemeProvider'
 import Navbar from './components/layout/Navbar'
@@ -18,6 +19,7 @@ import ModerationPage from './pages/ModerationPage'
 function App() {
   return (
     <BrowserRouter>
+      <RouteEffects />
       <ThemeProvider>
         <AuthProvider>
           <div className="flex min-h-screen flex-col bg-gray-50 text-gray-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
@@ -39,8 +41,10 @@ function App() {
                 <Route
                   path="*"
                   element={
-                    <div className="p-6 text-center">
+                    <div className="mx-auto my-16 max-w-lg space-y-6 rounded-3xl bg-white p-10 text-center dark:bg-slate-900">
                       <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">404 - Сторінку не знайдено</h1>
+                      <p>Перевір адресу або знайди потрібну річ у каталозі.</p>
+                      <Link className="inline-block rounded-xl bg-blue-700 px-5 py-3 text-white" to="/catalog">До каталогу</Link>
                     </div>
                   }
                 />
@@ -55,3 +59,51 @@ function App() {
 }
 
 export default App
+
+const titles: Record<string, string> = {
+  catalog: 'Каталог', users: 'Продавець', product: 'Оголошення', profile: 'Профіль',
+  favorites: 'Обране', login: 'Вхід', create: 'Нове оголошення', moderation: 'Модерація',
+  'forgot-password': 'Відновлення пароля', 'reset-password': 'Новий пароль',
+}
+const positions = new Map<string, number>()
+
+function RouteEffects() {
+  const { pathname, search, state } = useLocation()
+  const action = useNavigationType()
+  const previous = useRef(pathname)
+  useLayoutEffect(() => {
+    const changed = previous.current !== pathname
+    previous.current = pathname
+    const key = pathname + search
+    const title = titles[pathname.split('/')[1]]
+    document.title = title ? title + ' · FleaMarket NULP' : 'FleaMarket NULP'
+    const restore = action === 'POP' || state?.restoreScroll
+    const target = restore ? positions.get(key) ?? 0 : 0
+    let y = target
+    const remember = () => { y = window.scrollY }
+    const observer = new ResizeObserver(() => {
+      if (document.documentElement.scrollHeight - window.innerHeight >= target) {
+        window.scrollTo(0, target)
+        observer.disconnect()
+      }
+    })
+    if (target) observer.observe(document.body)
+    else if (changed || restore || search.includes('page=')) window.scrollTo(0, 0)
+    const stop = () => observer.disconnect()
+    const timer = window.setTimeout(stop, 5000)
+    window.addEventListener('wheel', stop)
+    window.addEventListener('touchstart', stop)
+    window.addEventListener('scroll', remember)
+    remember()
+    return () => {
+      stop()
+      window.clearTimeout(timer)
+      window.removeEventListener('wheel', stop)
+      window.removeEventListener('touchstart', stop)
+      window.removeEventListener('scroll', remember)
+      if (positions.size >= 80) positions.delete(positions.keys().next().value ?? '')
+      positions.set(key, y)
+    }
+  }, [pathname, search, action, state])
+  return null
+}

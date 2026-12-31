@@ -115,7 +115,7 @@ test('Catalog and owner listings expose different filters and response items', (
   assert.equal(catalog.security, undefined)
   assert.deepEqual(mine.parameters.map(p => p.name), ['page', 'limit'])
   assert.deepEqual(catalog.parameters.map(p => p.name).sort(),
-    ['categoryId', 'limit', 'location', 'maxPrice', 'minPrice', 'order', 'page', 'search', 'sortBy'])
+    ['categoryId', 'condition', 'limit', 'location', 'maxPrice', 'minPrice', 'order', 'page', 'search', 'sortBy'])
   for (const [op, name] of [[catalog, 'CatalogProduct'], [mine, 'OwnProduct']]) {
     const { properties } = op.responses[200].content['application/json'].schema
     assert.equal(properties.data.items.$ref, '#/components/schemas/' + name)

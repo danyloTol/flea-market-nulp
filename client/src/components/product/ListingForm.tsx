@@ -13,8 +13,9 @@ import {
   ArrowRight,
   CheckCircle2,
 } from 'lucide-react';
-import { getCategories, uploadProductImage, type CreateProductPayload, type ProductCategory } from '../../api/products';
-import { LOCATIONS } from '../../locations';
+import { getDirectory, uploadProductImage, type CreateProductPayload, type ProductCategory } from '../../api/products';
+import LocationPicker from '../ui/LocationPicker';
+import type { FilterOption } from '../../types/filters';
 
 type PhotoPreview = { id: string; file: File } | { id: string; url: string };
 
@@ -60,6 +61,7 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
   const [description, setDescription] = useState(initial?.description ?? '');
   const [category, setCategory] = useState(initial?.categoryId ?? '');
   const [condition, setCondition] = useState(initial?.condition ?? null);
+  const [places, setPlaces] = useState<FilterOption[]>([]);
   const [categories, setCategories] = useState<ProductCategory[] | null>(null);
   const [categoryError, setCategoryError] = useState(false);
   const [categoryAttempt, setCategoryAttempt] = useState(0);
@@ -77,8 +79,8 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
     const controller = new AbortController();
     async function loadCategories() {
       try {
-        const data = await getCategories(controller.signal);
-        if (!controller.signal.aborted) setCategories(data);
+        const data = await getDirectory(controller.signal);
+        if (!controller.signal.aborted) { setCategories(data.categories); setPlaces(data.locations); }
       } catch {
         if (!controller.signal.aborted) setCategoryError(true);
       }
@@ -186,7 +188,7 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
     }
 
     if (!location) {
-      nextErrors.location = 'Оберіть корпус або гуртожиток НУ «ЛП»';
+      nextErrors.location = 'Оберіть місце передачі';
     }
 
     if (!trimmedDescription) {
@@ -286,7 +288,7 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
 
       {Object.values(errors).some(Boolean) && (
         <div ref={validationSummaryRef} tabIndex={-1} role="alert"
-          className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-red-500 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
+          className="mb-6 scroll-mt-24 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 focus-visible:outline-2 focus-visible:outline-red-500 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
           <p className="font-semibold">Перевірте поля форми:</p>
           <ul className="mt-2 list-inside list-disc space-y-1 break-words [overflow-wrap:anywhere]">
             {Object.values(errors).filter(Boolean).map((error) => <li key={error}>{error}</li>)}
@@ -480,33 +482,12 @@ export default function ListingForm({ token, initial, onSave }: ListingFormProps
                 className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-slate-300"
               >
                 <MapPin className="h-4 w-4 text-gray-400 dark:text-slate-500" />
-                Корпус або гуртожиток НУ «ЛП» <span className="text-red-500">*</span>
+                Місце передачі <span className="text-red-500">*</span>
               </label>
-              <select
-                id="listing-location"
-                value={location}
-                onChange={(e) => {
-                  setLocation(e.target.value);
-                  if (errors.location) {
-                    setErrors((prev) => ({ ...prev, location: undefined }));
-                  }
-                }}
-                className={`w-full rounded-xl border bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 transition-all focus:bg-white focus:outline-none focus:ring-2 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800 ${
-                  errors.location
-                    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-                    : 'border-gray-200 focus:border-blue-500 focus:ring-blue-500/20 dark:border-slate-700'
-                }`}
-              >
-                <option value="">Оберіть локацію зустрічі...</option>
-                {initial?.location && !LOCATIONS.some(loc => loc.label === initial.location) && (
-                  <option value={initial.location}>{initial.location}</option>
-                )}
-                {LOCATIONS.map((loc) => (
-                  <option key={loc.value} value={loc.label}>
-                    {loc.label}
-                  </option>
-                ))}
-              </select>
+              <LocationPicker id="listing-location" options={places} value={location} onChange={value => {
+                setLocation(value);
+                setErrors(prev => ({ ...prev, location: undefined }));
+              }} />
               {errors.location && (
                 <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.location}</p>
               )}

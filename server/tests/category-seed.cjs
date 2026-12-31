@@ -18,7 +18,8 @@ async function main() {
     runPrisma('db', 'seed');
     const categories = () => db.category.findMany({ orderBy: { slug: 'asc' } });
     const before = await categories();
-    assert.deepEqual(before.map(c => c.slug), ['clothing', 'dorm', 'electronics', 'free', 'textbooks']);
+    assert.deepEqual(before.map(c => c.slug), ['appliances', 'clothing', 'computers', 'dorm', 'electronics', 'furniture', 'hobbies', 'music', 'other', 'shoes', 'sport', 'stationery', 'textbooks', 'transport']);
+    assert.equal(await db.location.count(), 64);
     const categoryId = before[0].id;
     await db.category.update({ where: { id: categoryId }, data: { name: 'Old name' } });
     const user = await db.user.create({ data: { email: 'test@example.org', name: 'Test', passwordHash: 'fixture' } });

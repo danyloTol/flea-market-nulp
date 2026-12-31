@@ -167,3 +167,11 @@ model Favorite {
   @@index([userId, createdAt, productId])
   @@map("favorites")
 }
+
+model Location {
+  name String @id
+  kind String
+  position Int
+
+  @@map("locations")
+}

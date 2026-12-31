@@ -1,3 +1,4 @@
+import { ask } from '../components/ui/feedback'
 import { ReportQueue } from '../components/Reports'
 import { ApiError } from '../api/http'
 import { useEffect, useState } from 'react'
@@ -72,7 +73,7 @@ function ModerationPanel({ token }: { token: string }) {
 
   async function handleToggleBan(target: ModerationUser) {
     const nextBanned = !target.bannedAt
-    const reason = nextBanned ? window.prompt('Причина блокування (до 500 символів)')?.trim() : undefined
+    const reason = nextBanned ? await ask('Заблокувати користувача?', 'Заблокувати', true) : undefined
     if (nextBanned && !reason) return
     setBusyId(target.id)
     setError(null)

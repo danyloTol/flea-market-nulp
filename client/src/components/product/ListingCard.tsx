@@ -67,14 +67,14 @@ export default function ListingCard({ product, isFav, disabled, onToggle, sold }
         )}
       </div>
 
-      <div className="p-4">
+      <div className="p-3 sm:p-4">
         <span className="text-xs font-medium text-gray-500 dark:text-slate-400">
           {product.category.name}
           {product.condition && (product.condition === 'NEW' ? ' · Новий' : ' · Вживаний')}
         </span>
 
         <Link to={`/product/${product.id}`} state={{ back }}>
-          <h2 className="mt-1 line-clamp-2 min-w-0 break-words [overflow-wrap:anywhere] text-base font-semibold text-gray-900 transition-colors group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400">
+          <h2 className="mt-1 line-clamp-2 min-w-0 break-words [overflow-wrap:anywhere] text-sm sm:text-base font-semibold text-gray-900 transition-colors group-hover:text-blue-600 dark:text-slate-100 dark:group-hover:text-blue-400">
             {product.title}
           </h2>
         </Link>
