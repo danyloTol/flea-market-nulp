@@ -4,13 +4,13 @@ FleaMarket NULP is a student marketplace for Lviv Polytechnic National Universit
 
 ## v1.0 release candidate
 
-The portfolio branch extends the university beta (`v0.1.0-beta.1`) with seller profiles, favorites, account recovery, session revocation, listing moderation and managed media cleanup. The university deployment still serves the beta.
+The portfolio branch extends the university beta (`v0.1.0-beta.1`) with seller profiles, favorites, account recovery, session revocation, listing moderation and managed media cleanup. The previous university deployment is recorded in Git at commit `0a6521d`. The production service is upgraded in place.
 
 ### Deployment checklist
 
 1. Use a dedicated PostgreSQL database and Cloudinary folder. Configure secrets from `server/.env.example` outside Git. Run `npm ci`, `npx prisma generate`, `npm run build`, `npx prisma migrate deploy`, then `npx prisma db seed` from `server`. Start with `npm start`.
 2. Set `NODE_ENV=production` and `APP_ORIGIN` to the exact HTTPS frontend origin. Set `API_ORIGIN` for Swagger on a separate API host. Configure `TRUSTED_PROXIES` only for verified proxy IPs/CIDRs. Confirm independent visitors have separate limits.
-3. **Before publishing**, replace the university API destination in `client/vercel.json` with the portfolio backend. Preserve the API rewrite before the SPA fallback. Build `client` with `npm ci` and `npm run build`, publish `dist` and leave `VITE_API_BASE_URL` unset.
+3. The existing Render service at `https://flea-market-nulp-api.onrender.com` is reused. Before merging to `main`, coordinate automatic deployments, back up the previous database and verify the Render database, secrets and media folder. Deploy the API with migrations before switching the client. Preserve the API rewrite before the SPA fallback. Build `client` with `npm ci` and `npm run build`, publish `dist` and leave `VITE_API_BASE_URL` unset.
 4. Check the deployed frontend with `node scripts/check-deploy.mjs https://your-frontend.example`. Verify mobile navigation, login, session renewal, photo upload, listing visibility across accounts and logout. Use a verified sender to test recovery with a second recipient.
 5. Run both test suites and browser tests before tagging. Do not point preview builds at the university database.
 
@@ -61,7 +61,7 @@ Sort by price or publication date in either direction. Listing links preserve th
 
 ## Public sellers
 
-Open a seller from a listing or visit `/users/:id`. The public API (`GET /api/users/:id?page=1`) returns basic profile information and 12 active listings per page. Blocked and missing sellers both return 404.
+Open a seller from a listing or visit `/users/:id`. The public API (`GET /api/users/:id?page=1&sort=newest`) returns basic profile information and 12 active listings per page. Use `sort=asc` or `sort=desc` for price order. Blocked and missing sellers both return 404.
 
 ## Account settings (portfolio branch)
 
@@ -108,6 +108,16 @@ and a development PostgreSQL database separate from the university deployment.
 
 4. Run `npm run dev` in each directory in separate terminals. Open the URL printed
    by Vite. A request to `/api/health` should return `{"status":"ok","message":"FleaMarket NULP Server is running!"}`.
+
+### Catalog data and migration
+
+The catalog directory migration adds 64 meeting places and upserts 14 categories.
+It moves listings from the former `free` category to `other` without changing prices.
+Zero price identifies free items. Existing location strings remain filterable while
+visible listings use them. New locations must match a directory name exactly.
+The [campus directory](https://lpnu.ua/adresy-korpusiv) and
+[residence list](https://lpnu.ua/studentske-mistechko/poselennia-v-hurtozhytky/vartist-prozhyvannia)
+are the reference sources. Review names before updating the directory.
 
 ### Choosing a seed
 
@@ -168,6 +178,13 @@ their listings and sessions.
 - **Database:** PostgreSQL
 - **Photo storage:** Cloudinary
 
+## Release checks
+
+The pull request workflow runs both Node suites, frontend lint and build, a headless
+browser check, and PostgreSQL migration, seed and ownership checks against an
+ephemeral database. No production credentials are needed. It does not send email
+or upload files. Verify those integrations separately before tagging a release.
+
 ## Server checks
 
 Run `npm test` from `server/` with Node.js 24 or newer and installed dependencies.
@@ -176,11 +193,20 @@ It does not apply migrations or exercise PostgreSQL concurrency. The separate
 `npm run test:seed` command requires a disposable PostgreSQL database configured
 through `TEST_DATABASE_URL`.
 
+For an integration check against a running test API, set `TEST_API_URL` to its origin
+and run `node tests/product-ownership.mjs` from `server/`. This creates two accounts.
+The optional `node tests/auth-upload.mjs` creates another account and uploads an
+image to Cloudinary. Use disposable data and a separate media folder.
+
+Run `npm run test:coverage` separately in each package. Node reports only modules
+loaded by the tests. Client coverage excludes React views, and the server report
+covers loaded compiled modules under `dist`. Browser and database checks are separate.
+
 ## Frontend checks
 
-The catalog has its own page at `/catalog`. Both the home page and catalog use
-the shared product catalog component, including API search, filters, pagination,
-responsive layouts, and dark mode. Query parameters survive page refreshes.
+The home page has a search box, a category carousel, recent listings and free items.
+The catalog at `/catalog` keeps search, filters, sort and pagination in the URL.
+On mobile, filters open in a drawer. Sign out from Profile → Settings → Current session.
 
 Run from `client`:
 
