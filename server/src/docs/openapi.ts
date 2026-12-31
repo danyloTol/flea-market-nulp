@@ -9,7 +9,7 @@ export const openApi = {
   info: {
     title: 'FleaMarket NULP API',
     version: '1.0.0',
-    description: 'HTTP API for the Lviv Polytechnic student marketplace. Try it out sends real requests to this server. Use test accounts and disposable listings.',
+    description: 'HTTP API for the Lviv Polytechnic student marketplace. Try it out sends real requests to this server. Use test accounts and disposable listings. JSON limit: 32 KiB (413). Browser writes require an allowed Origin (403). Rate-limited writes return 429.',
   },
   servers: [{ url: '/api' }],
   tags: [
